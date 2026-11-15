@@ -415,7 +415,7 @@ final readonly class ColumnDefinition
                 && array_filter($scopes, static fn (mixed $scope): bool => !Scope::isValid($scope)) === [];
         }
 
-        return $role[0] instanceof AccessRole
+        return $role[0] === AccessRole::FE_GROUP
             || (\is_string($role[0]) && \is_string($role[1] ?? null));
     }
 }

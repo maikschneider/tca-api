@@ -530,6 +530,27 @@ final class ApiDefinitionTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('roleTuplesWithoutArgumentsProvider')]
+    public function securityWithTupleOfARoleWithoutArgumentsThrows(AccessRole $role): void
+    {
+        $cfg = self::minimalConfig();
+        $cfg['security'] = ['update' => [$role, []]];
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('security["update"]');
+        ApiDefinition::fromArray($cfg);
+    }
+
+    public static function roleTuplesWithoutArgumentsProvider(): \Generator
+    {
+        foreach (AccessRole::cases() as $role) {
+            if ($role !== AccessRole::FE_GROUP && $role !== AccessRole::API_KEY) {
+                yield $role->name => [$role];
+            }
+        }
+    }
+
+    #[Test]
     public function securityWithAccessRoleGroupTupleIsAccepted(): void
     {
         $cfg = self::minimalConfig();

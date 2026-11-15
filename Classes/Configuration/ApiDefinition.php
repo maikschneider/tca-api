@@ -423,8 +423,8 @@ final readonly class ApiDefinition
                         ),
                     );
                 }
-                // [AccessRole, array<int>] or [AccessRole::API_KEY, list<string>]
-                if ($secRole[0] instanceof AccessRole) {
+                // [AccessRole::FE_GROUP, array<int>] or [AccessRole::API_KEY, list<string>]; other roles take no arguments
+                if ($secRole[0] === AccessRole::FE_GROUP || $secRole[0] === AccessRole::API_KEY) {
                     continue;
                 }
                 // [class-string, method-string]
@@ -435,7 +435,7 @@ final readonly class ApiDefinition
             throw new \InvalidArgumentException(
                 sprintf(
                     'TcaApi config for "%s": security["%s"] must be an AccessRole enum, '
-                    . '[AccessRole, groupIds] tuple, or [class-string, method-string] callable.',
+                    . '[AccessRole::FE_GROUP, groupIds] or [AccessRole::API_KEY, scopes] tuple, or [class-string, method-string] callable.',
                     $label,
                     $secOp,
                 ),

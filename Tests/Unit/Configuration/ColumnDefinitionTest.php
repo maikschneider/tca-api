@@ -176,6 +176,8 @@ final class ColumnDefinitionTest extends TestCase
         yield 'empty tuple' => [[]];
         yield 'api key with scope string' => [[AccessRole::API_KEY, 'articles:write']];
         yield 'api key with invalid scope' => [[AccessRole::API_KEY, ['articles:delete']]];
+        yield 'owner tuple' => [[AccessRole::OWNER, []]];
+        yield 'backend admin tuple' => [[AccessRole::BE_ADMIN, [7]]];
     }
 
     #[Test]

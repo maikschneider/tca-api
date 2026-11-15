@@ -8,6 +8,7 @@ use MaikSchneider\TcaApi\Configuration\ApiDefinition;
 use MaikSchneider\TcaApi\Enum\AccessRole;
 use MaikSchneider\TcaApi\Security\AccessController;
 use MaikSchneider\TcaApi\Security\Authentication\Principal;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
@@ -176,6 +177,25 @@ final class AccessControllerTest extends TestCase
         $request = $this->makeRequest($this->makeFrontendUser(1, '99'));
 
         self::assertTrue($this->controller->isAllowed([AccessRole::FE_GROUP, []], $request));
+    }
+
+    #[Test]
+    #[DataProvider('roleTuplesWithoutArgumentsProvider')]
+    public function roleTupleOfARoleWithoutArgumentsIsDenied(AccessRole $role): void
+    {
+        $request = $this->makeRequest($this->makeFrontendUser(1, '3'));
+
+        self::assertFalse($this->controller->isAllowed([$role, []], $request));
+        self::assertFalse($this->controller->isAllowed([$role, [3]], $request));
+    }
+
+    public static function roleTuplesWithoutArgumentsProvider(): \Generator
+    {
+        foreach (AccessRole::cases() as $role) {
+            if ($role !== AccessRole::FE_GROUP && $role !== AccessRole::API_KEY) {
+                yield $role->name => [$role];
+            }
+        }
     }
 
     // ── AccessRole::BE_USER ───────────────────────────────────────────────────

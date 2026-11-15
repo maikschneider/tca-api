@@ -23,8 +23,11 @@ final class AccessController
             if ($requiredRole[0] === AccessRole::API_KEY) {
                 return $this->isCredentialWithScopes($principal, $requiredRole[1] ?? []);
             }
-            if ($requiredRole[0] instanceof AccessRole) {
+            if ($requiredRole[0] === AccessRole::FE_GROUP) {
                 return $this->isFrontendUserInGroups($principal, array_map(intval(...), $requiredRole[1] ?? []));
+            }
+            if ($requiredRole[0] instanceof AccessRole) {
+                return false;
             }
 
             [$class, $method] = $requiredRole;
