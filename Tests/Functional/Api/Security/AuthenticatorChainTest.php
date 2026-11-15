@@ -67,7 +67,11 @@ final class AuthenticatorChainTest extends ApiFunctionalTestCase
         $response = $this->writeWithAuth('POST', '/_api/auth-arts', 'fe:1', ['title' => 'Via authenticator']);
 
         self::assertSame(201, $response->getStatusCode());
-        self::assertSame(1, $this->decodeResponseBody($response)['fe_user_id']);
+        // show requires a backend user, so the response only identifies the record.
+        $uid = $this->decodeResponseBody($response)['uid'];
+        $row = $this->getConnectionPool()->getConnectionForTable('tx_myext_domain_model_article')
+            ->select(['fe_user_id'], 'tx_myext_domain_model_article', ['uid' => $uid])->fetchAssociative();
+        self::assertSame(1, (int)($row['fe_user_id'] ?? 0));
     }
 
     public function testFrontendPrincipalIsCheckedAgainstTheOwner(): void

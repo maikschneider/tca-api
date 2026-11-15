@@ -16,7 +16,7 @@ use MaikSchneider\TcaApi\Event\AfterWriteEvent;
 use MaikSchneider\TcaApi\Event\BeforeWriteEvent;
 use MaikSchneider\TcaApi\Security\WriteContextFactory;
 use MaikSchneider\TcaApi\Serializer\HydraResponseBuilder;
-use MaikSchneider\TcaApi\Serializer\ResourceSerializer;
+use MaikSchneider\TcaApi\Serializer\WrittenRecordSerializer;
 use MaikSchneider\TcaApi\Validation\FieldValidator;
 use MaikSchneider\TcaApi\Validation\UploadValidator;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -40,7 +40,7 @@ class UpdateHandler implements OperationHandlerInterface
         private readonly FileReferenceInputResolver $fileReferenceResolver,
         private readonly FileUploadService $fileUploadService,
         private readonly UploadValidator $uploadValidator,
-        private readonly ResourceSerializer $serializer,
+        private readonly WrittenRecordSerializer $serializer,
         private readonly HydraResponseBuilder $hydraResponseBuilder,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly WriteContextFactory $writeContextFactory
@@ -112,7 +112,7 @@ class UpdateHandler implements OperationHandlerInterface
         $apiPrefix = (string)$request->getAttribute('tca_api.api_prefix', '/_api');
         $baseUrl   = $apiPrefix . '/' . $config->resourceName;
 
-        $serialized = $this->serializer->serialize($row, $config, $baseUrl, [], ['__allowedResources' => $this->allowedResourcesFromRequest($request)]);
+        $serialized = $this->serializer->serialize($row, $config, $baseUrl, $request, $this->allowedResourcesFromRequest($request));
 
         $event = new AfterOperationEvent('update', $serialized, $request, $config);
         $this->eventDispatcher->dispatch($event);

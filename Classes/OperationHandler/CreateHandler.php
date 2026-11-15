@@ -17,7 +17,7 @@ use MaikSchneider\TcaApi\Event\BeforeWriteEvent;
 use MaikSchneider\TcaApi\Security\Authentication\Principal;
 use MaikSchneider\TcaApi\Security\WriteContextFactory;
 use MaikSchneider\TcaApi\Serializer\HydraResponseBuilder;
-use MaikSchneider\TcaApi\Serializer\ResourceSerializer;
+use MaikSchneider\TcaApi\Serializer\WrittenRecordSerializer;
 use MaikSchneider\TcaApi\Validation\FieldValidator;
 use MaikSchneider\TcaApi\Validation\UploadValidator;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -36,7 +36,7 @@ class CreateHandler implements OperationHandlerInterface
     public function __construct(
         private readonly DataWriteService $writeService,
         private readonly DataRepository $dataRepository,
-        private readonly ResourceSerializer $serializer,
+        private readonly WrittenRecordSerializer $serializer,
         private readonly HydraResponseBuilder $hydraResponseBuilder,
         private readonly FieldValidator $fieldValidator,
         private readonly EventDispatcherInterface $eventDispatcher,
@@ -135,7 +135,7 @@ class CreateHandler implements OperationHandlerInterface
         $baseUrl   = $apiPrefix . '/' . $config->resourceName;
         $location  = $baseUrl . '/' . $uid;
 
-        $serialized = $this->serializer->serialize($row, $config, $baseUrl, [], ['__allowedResources' => $this->allowedResourcesFromRequest($request)]);
+        $serialized = $this->serializer->serialize($row, $config, $baseUrl, $request, $this->allowedResourcesFromRequest($request));
 
         $event = new AfterOperationEvent('create', $serialized, $request, $config);
         $this->eventDispatcher->dispatch($event);

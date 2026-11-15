@@ -90,6 +90,15 @@ Configuration
         'delete' => AccessRole::OWNER,
     ],
 
+Responses of write operations
+-----------------------------
+
+``create`` and ``update`` return the written record in its ``show``
+representation, but only to a caller the ``show`` role and scopes let read it.
+Anyone else receives only what identifies the record (``@id``, ``@type``,
+``uid``): a write never reveals more than a read would. A resource without
+the ``show`` operation returns only these to everyone.
+
 Callable voters
 ===============
 

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **Embedded records follow the access configuration of their own resource.** A relation with `embed` inlined the related record regardless of the related resource's `security` role, `storagePid`/`readStoragePids` and `recordTypes`, and a table without a resource with every TCA column. An embedded record is now what the related resource serves to anyone for the same operation: its `list` representation inside a collection, its `show` representation everywhere else, including create and update responses. A related resource that does not offer that operation in `general.operations` or is not `PUBLIC` for it, a record outside its pages or record types, and a `userinfo` resource render a reference instead. A table without a resource embeds only with `embed.columns`. **Flush the `tca_api` cache after updating**, cached responses may still contain embedded records.
+- **Write responses respect the read access.** `create` and `update` returned the written record with the columns of `list` and `show` combined, also to callers whose role or scopes allow the write but not the read: an update with an empty body read any record a caller may update. The response is now the record's `show` representation for callers the `show` role and scopes let read it, and only `@id`, `@type` and `uid` for anyone else, and for everyone on a resource without the `show` operation.
 
 ## [2.3.0] - 2026-10-30
 
