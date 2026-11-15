@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- **Embedded records follow the access configuration of their own resource.** A relation with `embed` inlined the related record regardless of the related resource's `security` role, `storagePid`/`readStoragePids` and `recordTypes`, and a table without a resource with every TCA column. An embedded record is now what the related resource serves to anyone for the same operation: its `list` representation inside a collection, its `show` representation everywhere else, including create and update responses. A related resource that does not offer that operation in `general.operations` or is not `PUBLIC` for it, a record outside its pages or record types, and a `userinfo` resource render a reference instead. A table without a resource embeds only with `embed.columns`. **Flush the `tca_api` cache after updating**, cached responses may still contain embedded records.
+
 ## [2.3.0] - 2026-10-30
 
 ### Added

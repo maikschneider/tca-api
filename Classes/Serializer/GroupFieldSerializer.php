@@ -227,6 +227,11 @@ final readonly class GroupFieldSerializer
                 continue;
             }
 
+            if (!$relationSerializer->mayEmbed($relatedConfig, $relatedRow, $columnDef, $operation)) {
+                $result[] = $this->reference($relatedConfig, $table, $itemUid, $apiPrefix);
+                continue;
+            }
+
             $result[] = $serializer->serialize(
                 $relatedRow,
                 $relatedConfig,
@@ -235,7 +240,7 @@ final readonly class GroupFieldSerializer
                 $preloaded,
                 $effectiveDepth - 1,
                 $newVisited,
-                $operation,
+                RelationSerializer::embedOperation($operation),
             );
         }
 

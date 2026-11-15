@@ -1121,4 +1121,38 @@ final class ApiDefinitionTest extends TestCase
 
         ApiDefinition::fromArray(self::typeSchemaConfig(['schema' => 'record']));
     }
+    #[Test]
+    public function readRoleIsTheSecurityRoleOfAnOfferedOperation(): void
+    {
+        $cfg = self::minimalConfig();
+        $cfg['security'] = ['show' => AccessRole::FE_USER];
+        $def = ApiDefinition::fromArray($cfg);
+
+        self::assertSame(AccessRole::PUBLIC, $def->readRole('list'));
+        self::assertSame(AccessRole::FE_USER, $def->readRole('show'));
+    }
+
+    #[Test]
+    public function readRoleOfAnOperationTheResourceDoesNotOfferIsDisabled(): void
+    {
+        $cfg = self::minimalConfig();
+        $cfg['general']['operations'] = ['create'];
+        $cfg['security'] = ['create' => AccessRole::PUBLIC];
+        $def = ApiDefinition::fromArray($cfg);
+
+        self::assertSame(AccessRole::PUBLIC, $def->securityRole('show'));
+        self::assertSame(AccessRole::DISABLED, $def->readRole('show'));
+        self::assertSame(AccessRole::DISABLED, $def->readRole('list'));
+    }
+
+    #[Test]
+    public function readRoleOfShowSurvivesRemovingTheItemEndpoint(): void
+    {
+        $cfg = self::minimalConfig();
+        $cfg['security'] = ['show' => AccessRole::BE_USER];
+        $def = ApiDefinition::fromArray($cfg)->withoutItemEndpoint();
+
+        self::assertFalse($def->isAddressable());
+        self::assertSame(AccessRole::BE_USER, $def->readRole('show'));
+    }
 }

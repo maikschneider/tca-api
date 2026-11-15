@@ -97,7 +97,7 @@ final class RecordTypeRelationTest extends ApiFunctionalTestCase
 
         $registry = $this->getApiRegistry();
         $schemas  = $this->get(OpenApiSchemasBuilder::class)->build([$pages, $registry->get('related-header')], $registry->getAll());
-        $schema   = $schemas['RelatedPageRead']['properties']['tx_related_content']['oneOf'][0];
+        $schema   = $schemas['RelatedPageRead']['properties']['tx_related_content']['oneOf'][0]['oneOf'][0];
         self::assertSame('RelatedHeader', $schema['properties']['@type']['example']);
         self::assertArrayNotHasKey('tx_related_content', $schema['properties']);
     }

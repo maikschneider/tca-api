@@ -6,7 +6,9 @@ namespace MaikSchneider\TcaApi\Serializer;
 
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
 use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
+use MaikSchneider\TcaApi\Configuration\StoragePidResolver;
 use MaikSchneider\TcaApi\DataAccess\DataRepository;
+use MaikSchneider\TcaApi\Enum\AccessRole;
 use MaikSchneider\TcaApi\Registry\ApiRegistry;
 use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
 use MaikSchneider\TcaApi\Utility\UidListParser;
@@ -31,6 +33,72 @@ final class RelationSerializer
         private readonly ApiRegistry $apiRegistry,
         private readonly GroupFieldSerializer $groupFieldSerializer,
     ) {
+    }
+
+    /**
+     * The operation an embedded record is read with: the related resource's list
+     * representation inside a collection, its show representation everywhere else,
+     * including the record returned by a write.
+     */
+    public static function embedOperation(string $parentOperation): string
+    {
+        return $parentOperation === 'list' ? 'list' : 'show';
+    }
+
+    /**
+     * Whether a relation embeds the related record or renders a reference to it.
+     *
+     * An embedded record is what the related resource itself serves for the same
+     * operation to anyone: it must offer that operation with a PUBLIC role, and
+     * the record must lie on its pages and be of its record types. A table without
+     * a resource of its own embeds only the columns the relation lists in
+     * embed.columns. The decision never depends on the caller, so responses with
+     * embedded records stay cacheable.
+     */
+    public function mayEmbed(ApiDefinition $relatedConfig, array $relatedRow, ColumnDefinition $columnDef, string $parentOperation): bool
+    {
+        $registered = $this->apiRegistry->get($relatedConfig->resourceName);
+        if ($registered?->table !== $relatedConfig->table) {
+            $registered = null;
+        }
+
+        if (!self::embedsResource($registered, $columnDef, self::embedOperation($parentOperation))) {
+            return false;
+        }
+
+        if ($registered === null) {
+            return true;
+        }
+
+        $pids = StoragePidResolver::readPids($registered);
+        if ($pids !== null && $pids !== [] && !\in_array((int)($relatedRow['pid'] ?? 0), $pids, true)) {
+            return false;
+        }
+
+        return !$registered->isRecordTypeScoped()
+            || \in_array((string)($relatedRow[$registered->recordTypeField] ?? ''), array_map('strval', $registered->recordTypes), true);
+    }
+
+    /**
+     * The record-independent part of mayEmbed(): whether records of the related
+     * resource embed at all for the given operation.
+     *
+     * @param ApiDefinition|null $registered the related table's registered resource, null if it has none
+     */
+    public static function embedsResource(?ApiDefinition $registered, ColumnDefinition $columnDef, string $embedOperation): bool
+    {
+        if ($registered === null) {
+            return $columnDef->embedColumns() !== [];
+        }
+
+        return !$registered->isUserInfo()
+            && $registered->readRole($embedOperation) === AccessRole::PUBLIC;
+    }
+
+    /** Whether the related resource serves only some of the table's records, by page or record type. */
+    public static function isScoped(ApiDefinition $registered): bool
+    {
+        return $registered->readStoragePids !== null || $registered->isRecordTypeScoped();
     }
 
     /**
@@ -102,6 +170,10 @@ final class RelationSerializer
             return null;
         }
 
+        if (!$this->mayEmbed($relatedConfig, $relatedRow, $columnDef, $operation)) {
+            return self::reference($relatedConfig, $resourceName, $fkValue, $apiPrefix);
+        }
+
         return $serializer->serialize(
             $relatedRow,
             $relatedConfig,
@@ -110,7 +182,7 @@ final class RelationSerializer
             $preloaded,
             $effectiveDepth - 1,
             $visited + [$config->table . ':' . (int)$row['uid'] => true],
-            $operation,
+            self::embedOperation($operation),
         );
     }
 
@@ -183,12 +255,12 @@ final class RelationSerializer
         foreach ($relatedRows as $relatedRow) {
             $itemUid = (int)$relatedRow['uid'];
 
-            if (isset($newVisited[$foreignTable . ':' . $itemUid])) {
+            if (isset($newVisited[$foreignTable . ':' . $itemUid]) || !$this->mayEmbed($relatedConfig, $relatedRow, $columnDef, $operation)) {
                 $result[] = self::reference($relatedConfig, $resourceName, $itemUid, $apiPrefix);
                 continue;
             }
 
-            $result[] = $serializer->serialize($relatedRow, $relatedConfig, $relatedBaseUrl, $columnDef->embedColumns(), $preloaded, $effectiveDepth - 1, $newVisited, $operation);
+            $result[] = $serializer->serialize($relatedRow, $relatedConfig, $relatedBaseUrl, $columnDef->embedColumns(), $preloaded, $effectiveDepth - 1, $newVisited, self::embedOperation($operation));
         }
 
         return $result;

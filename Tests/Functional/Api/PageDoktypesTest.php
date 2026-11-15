@@ -177,11 +177,11 @@ final class PageDoktypesTest extends ApiFunctionalTestCase
         self::assertArrayNotHasKey('@id', $target);
         self::assertSame(['@type' => 'rdf:Property', 'range' => '#WebPage'], $this->hydraTargetPage());
 
-        // Without a resource for pages there is no class to name.
+        // Without a resource for pages, and without embed.columns, the page is referenced by uid.
         $registry = $this->getApiRegistry();
         $registry->replaceAll(array_diff_key($registry->getAll(), ['web-pages' => true]));
-        self::assertSame('Pages', $this->decodeResponseBody($this->executeApiRequest('/_api/items/710'))['target_page']['@type']);
-        self::assertSame(['@type' => 'rdf:Property', 'range' => 'rdfs:Resource'], $this->hydraTargetPage());
+        self::assertSame(500, $this->decodeResponseBody($this->executeApiRequest('/_api/items/710'))['target_page']);
+        self::assertSame(['@type' => 'rdf:Property', 'range' => 'xsd:integer'], $this->hydraTargetPage());
     }
 
     /** @return array{'@type': mixed, range: mixed} */

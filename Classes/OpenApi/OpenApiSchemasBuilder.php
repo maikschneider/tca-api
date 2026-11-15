@@ -421,6 +421,10 @@ final readonly class OpenApiSchemasBuilder
      * one. Categories embedded in an article are always objects; a parent article
      * embedded in an article may be a reference.
      *
+     * The related resource decides as well (RelationSerializer::mayEmbed()): a
+     * resource that is not PUBLIC for list or show renders references there, and
+     * one scoped to pages or record types references the records outside them.
+     *
      * @param list<list<ApiDefinition>> $resources
      * @param list<string>              $ancestorTables
      */
@@ -437,7 +441,14 @@ final readonly class OpenApiSchemasBuilder
         }
 
         $embedPath  = [...$ancestorTables, $config->table];
-        $related    = $this->relatedConfig($table, $columnDef, $config, $resources) ?? RelationSerializer::buildDefaultConfig($table, $columnDef);
+        $registered = $this->relatedConfig($table, $columnDef, $config, $resources);
+        $embedsList = RelationSerializer::embedsResource($registered, $columnDef, 'list');
+        $embedsShow = RelationSerializer::embedsResource($registered, $columnDef, 'show');
+        if (!$embedsList && !$embedsShow) {
+            return $this->referenceSchema($tcaConfig, $columnDef, $config, $resources);
+        }
+
+        $related    = $registered ?? RelationSerializer::buildDefaultConfig($table, $columnDef);
         $readSchema = $this->buildReadSchema($related, $resources, $depth - 1, null, $embedPath);
         $properties = $columnDef->embedColumns() === []
             ? $readSchema['properties']
@@ -450,7 +461,8 @@ final readonly class OpenApiSchemasBuilder
         }
 
         $embedded = ['type' => 'object', 'properties' => $properties];
-        if (!\in_array($table, $hasOne ? $ancestorTables : $embedPath, true)) {
+        $alwaysEmbedded = $embedsList && $embedsShow && ($registered === null || !RelationSerializer::isScoped($registered));
+        if ($alwaysEmbedded && !\in_array($table, $hasOne ? $ancestorTables : $embedPath, true)) {
             return $embedded;
         }
 

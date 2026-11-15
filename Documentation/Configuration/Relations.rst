@@ -71,6 +71,36 @@ Response with embedded data:
         ]
     }
 
+..  _embed-access:
+
+Access to embedded records
+--------------------------
+
+An embedded record is exactly what the related resource itself serves to
+anyone for the same operation. Otherwise the relation renders the record's IRI
+or uid, as without ``embed``.
+
+*   **Operation.** Inside a ``list`` response the related record is read as
+    ``list``, everywhere else (``show``, and the record returned by ``create``
+    and ``update``) as ``show``. The related resource's ``groups`` for that
+    operation decide its columns, as on its own endpoint. ``list`` and ``show``
+    stay independent: a restrictive ``show`` does not affect embeds in
+    collections.
+*   **Access.** The related resource must offer that operation in
+    ``general.operations``, with the role ``PUBLIC``. A resource without that
+    operation (e.g. a write-only one) or with any other role renders a
+    reference, for every caller alike, so
+    the response does not depend on who asks and stays cacheable. Scopes of
+    an API key do not apply to these public records.
+*   **Scope.** Only records on the related resource's pages (``storagePid``,
+    ``readStoragePids``) and of its ``recordTypes`` are embedded.
+*   **Tables without a resource** embed only with ``embed.columns``, which
+    names the columns to expose. Without it they render their uid.
+*   A ``userinfo`` resource is never embedded.
+
+The OpenAPI and Hydra documentation describe the same: an embed column whose
+related records may render as references allows both forms.
+
 Controlling recursion depth
 ===========================
 
@@ -85,10 +115,10 @@ is 1.
 
 ..  note::
 
-    A related table without a registered resource embeds too: its records
-    expose every TCA column and carry no ``@id``, since there is no endpoint
-    for one to point at. Register a resource for the table to choose its
-    columns, or limit them where the relation is used with ``embed.columns``.
+    A related table without a registered resource embeds only the columns
+    listed in ``embed.columns``, and its records carry no ``@id``, since there
+    is no endpoint for one to point at. Without ``embed.columns`` it renders
+    the uid, see :ref:`embed-access`.
 
 Limiting the columns of an embedded record
 ==========================================
@@ -112,12 +142,13 @@ embedded object with the listed columns only.
 
 ..  warning::
 
-    An embedded record in default mode exposes every TCA column, including the
-    reverse side of a polymorphic MM relation such as ``sys_category.items``.
-    That column lists every record of every table that points at the category,
-    so embedding categories without ``embed.columns`` returns a response that
-    grows with the whole data set, not with the page. Name the columns you
-    need, or register a resource for the related table that leaves it out.
+    An embedded record of a resource in default mode exposes every TCA column,
+    including the reverse side of a polymorphic MM relation such as
+    ``sys_category.items``. That column lists every record of every table that
+    points at the category, so embedding categories without ``embed.columns``
+    returns a response that grows with the whole data set, not with the page.
+    Name the columns you need, or configure the related resource to leave it
+    out.
 
 Multi-table group fields
 ========================
@@ -164,9 +195,9 @@ own ``@type`` and fields:
         ]
     }
 
-Each referenced table is resolved to its registered API resource. When no
-resource is registered for a table, a default-mode config is synthesized
-automatically (all TCA columns exposed). Its ``@type`` is derived from the
+Each referenced table is resolved to its registered API resource. A table
+without one embeds only the columns listed in ``embed.columns`` (its uid
+otherwise, see :ref:`embed-access`). Its ``@type`` is derived from the
 table name (``tx_news_domain_model_tag`` → ``TxNewsDomainModelTag``) unless the
 column sets ``resourceType``.
 

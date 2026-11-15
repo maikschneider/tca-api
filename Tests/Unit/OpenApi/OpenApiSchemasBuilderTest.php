@@ -193,7 +193,7 @@ final class OpenApiSchemasBuilderTest extends TestCase
         $config = $this->makeConfig([
             'author_id' => [
                 'groups' => ['list', 'show'],
-                'embed' => true,
+                'embed' => ['columns' => ['name']],
                 'resourceType' => 'Author',
             ],
         ]);
@@ -343,7 +343,7 @@ final class OpenApiSchemasBuilderTest extends TestCase
         $config = $this->makeConfig([
             'tags' => [
                 'groups' => ['list', 'show'],
-                'embed' => true,
+                'embed' => ['columns' => ['title']],
                 'resourceType' => 'Tag',
             ],
         ]);

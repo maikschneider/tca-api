@@ -79,6 +79,7 @@ final readonly class ApiDefinition
         public readonly bool $typeSchemas = false,
         private readonly ?array $resolvedTypeColumnMaps = null,
         public readonly ?string $storagePidSetting = null,
+        public readonly bool $itemEndpointRemoved = false,
     ) {
     }
 
@@ -120,6 +121,20 @@ final readonly class ApiDefinition
             ?? (\in_array($operation, self::READ_OPERATIONS, true) ? AccessRole::PUBLIC : AccessRole::DISABLED);
     }
 
+    /**
+     * The role reading a record through the given operation requires, for reads
+     * outside that operation's own endpoint (embedded records, write responses):
+     * the operation's security role if the resource offers it, DISABLED if it
+     * doesn't. securityRole() falls back to PUBLIC for list and show even when the
+     * resource has no such endpoint, which must not make its records readable.
+     */
+    public function readRole(string $operation): mixed
+    {
+        $offered = $this->hasOperation($operation) || ($operation === 'show' && $this->itemEndpointRemoved);
+
+        return $offered ? $this->securityRole($operation) : AccessRole::DISABLED;
+    }
+
     public function hasOperation(string $operation): bool
     {
         return \in_array($operation, $this->operations, true);
@@ -138,7 +153,7 @@ final readonly class ApiDefinition
      */
     public function withoutItemEndpoint(): self
     {
-        return new self(...['operations' => array_values(array_diff($this->operations, ['show']))] + get_object_vars($this));
+        return new self(...['operations' => array_values(array_diff($this->operations, ['show'])), 'itemEndpointRemoved' => $this->itemEndpointRemoved || $this->hasOperation('show')] + get_object_vars($this));
     }
 
     public function isUserInfo(): bool

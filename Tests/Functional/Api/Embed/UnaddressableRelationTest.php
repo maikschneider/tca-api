@@ -63,7 +63,7 @@ final class UnaddressableRelationTest extends ApiFunctionalTestCase
 
     public function testEmbeddedRecordOfUnregisteredTableHasNoId(): void
     {
-        $this->registerArticleResource(['embed' => true]);
+        $this->registerArticleResource(['embed' => ['columns' => ['title']]], ['embed' => true]);
 
         $note = $this->fetchArticle(50)['note_id'];
         self::assertArrayNotHasKey('@id', $note);
@@ -96,9 +96,12 @@ final class UnaddressableRelationTest extends ApiFunctionalTestCase
 
         self::assertSame(1, $this->fetchArticle(50)['note_id']);
 
-        $this->registerArticleResource(['embed' => true]);
+        $this->registerArticleResource(['embed' => true], []);
 
-        $note = $this->fetchArticle(50)['note_id'];
+        // Embedded only where the related resource serves the record: in collections.
+        self::assertSame(1, $this->fetchArticle(50)['note_id']);
+        $members = $this->decodeResponseBody($this->executeApiRequest('/_api/ur-articles'))['hydra:member'];
+        $note    = array_column($members, 'note_id', 'uid')[50];
         self::assertArrayNotHasKey('@id', $note);
         self::assertSame('Note', $note['@type']);
     }
@@ -122,9 +125,10 @@ final class UnaddressableRelationTest extends ApiFunctionalTestCase
     }
 
     /** @param array<string, mixed> $relationConfig applied to every relation column */
-    private function registerArticleResource(array $relationConfig = []): void
+    private function registerArticleResource(array $relationConfig = [], ?array $itemsConfig = null): void
     {
         $relation = ['groups' => ['list', 'show']] + $relationConfig;
+        $items    = $itemsConfig !== null ? ['groups' => ['list', 'show']] + $itemsConfig : $relation;
 
         $this->registerResource('ur-articles', [
             'general' => [
@@ -136,7 +140,7 @@ final class UnaddressableRelationTest extends ApiFunctionalTestCase
                 'title'          => ['groups' => ['list', 'show']],
                 'note_id'        => $relation,
                 'related_pages'  => $relation,
-                'related_items'  => $relation,
+                'related_items'  => $items,
             ],
         ]);
     }

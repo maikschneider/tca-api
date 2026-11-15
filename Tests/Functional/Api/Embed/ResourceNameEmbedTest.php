@@ -13,10 +13,10 @@ use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
  *   When a table has multiple ApiRegistry registrations, the 'resourceName' key in a column's
  *   embed config selects a specific registration by name instead of the first-registered default.
  *
- * Feature 2 — No-registration + embed=true:
- *   When no API definition exists for a related table but 'embed' => true is set, a minimal
- *   default-mode config is synthesized (all TCA columns, no groups gate) so the record is
- *   fully serialized without requiring a registered endpoint.
+ * Feature 2 — No-registration + embed.columns:
+ *   When no API definition exists for a related table, a minimal default-mode config is
+ *   synthesized and the record embeds with the columns listed in embed.columns, without
+ *   requiring a registered endpoint.
  *
  * Fixtures used: pages.csv + colors.csv + articles_embed.csv
  *   Article uid=50 → color_id=1 (Red)
@@ -158,11 +158,10 @@ final class ResourceNameEmbedTest extends ApiFunctionalTestCase
     public function testNoApiDefinitionWithEmbedSerializesDefaultModeColumns(): void
     {
         // 'resourceName' points to a non-existent registry key → ApiRegistry::get() returns null
-        // → buildDefaultConfig() synthesized → all TCA columns exposed (default mode: no 'groups' gate).
-        // The default 'colors' registration only exposes 'name' (explicit mode); the synthesized config
-        // exposes all columns including 'hex'.
+        // → buildDefaultConfig() synthesized → the columns listed in embed.columns. The default 'colors'
+        // registration only exposes 'name' (explicit mode); the synthesized config can expose 'hex' too.
         $this->registerArticleResource([
-            'color_id' => ['groups' => ['list', 'show'], 'embed' => true, 'resourceName' => 'rn-colors-nonexistent'],
+            'color_id' => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['name', 'hex']], 'resourceName' => 'rn-colors-nonexistent'],
         ]);
 
         $response = $this->executeApiRequest('/_api/rn-articles/50');
@@ -195,7 +194,7 @@ final class ResourceNameEmbedTest extends ApiFunctionalTestCase
         // buildDefaultConfig() derives resourceType from the table name when no resourceType override is given,
         // and the embedded record has no @id because the synthesized config has no endpoint.
         $this->registerArticleResource([
-            'color_id' => ['groups' => ['list', 'show'], 'embed' => true, 'resourceName' => 'rn-colors-nonexistent'],
+            'color_id' => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['name']], 'resourceName' => 'rn-colors-nonexistent'],
         ]);
 
         $response = $this->executeApiRequest('/_api/rn-articles/50');
@@ -252,7 +251,7 @@ final class ResourceNameEmbedTest extends ApiFunctionalTestCase
     {
         // Article 200 has related_colors="1,2" (type=group, single table, UID list in own column).
         // 'resourceName' points to a non-existent key → buildDefaultConfig() synthesized →
-        // all TCA columns exposed (name + hex) without a registered color endpoint.
+        // the embed.columns (name + hex) are exposed without a registered color endpoint.
         $this->importCSVDataSet(__DIR__ . '/../../Fixtures/articles_group.csv');
 
         $this->registerResource('rn-group-articles', [
@@ -264,7 +263,7 @@ final class ResourceNameEmbedTest extends ApiFunctionalTestCase
             ],
             'columns' => [
                 'title'          => ['groups' => ['list', 'show']],
-                'related_colors' => ['groups' => ['list', 'show'], 'embed' => true, 'resourceName' => 'rn-colors-nonexistent'],
+                'related_colors' => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['name', 'hex']], 'resourceName' => 'rn-colors-nonexistent'],
             ],
             'order' => ['allowed' => ['uid'], 'default' => ['uid' => 'asc']],
         ]);

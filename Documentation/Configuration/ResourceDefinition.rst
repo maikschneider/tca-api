@@ -223,9 +223,11 @@ types. Unknown types, tables without ``ctrl.type`` and foreign-field types
 
 ..  note::
 
-    Relations are not scoped: a column referencing records of the table
-    renders them regardless of ``recordTypes``, as it does for
-    ``storagePid``.
+    References are not scoped: a column referencing records of the table
+    renders their IRI or uid regardless of ``recordTypes``, as it does for
+    ``storagePid``. An embedded record is: one outside the related
+    resource's pages or record types renders as a reference instead, see
+    :ref:`embed-access`.
 
 Relations into a scoped resource
 --------------------------------

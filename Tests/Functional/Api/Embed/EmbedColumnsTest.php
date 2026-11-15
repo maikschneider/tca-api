@@ -96,15 +96,11 @@ final class EmbedColumnsTest extends ApiFunctionalTestCase
 
     // ── Without embed.columns ─────────────────────────────────────────────────
 
-    public function testEmbeddedUnregisteredCategoryExposesEveryColumn(): void
+    public function testUnregisteredCategoryWithoutEmbedColumnsIsNotEmbedded(): void
     {
         $this->registerArticles(['categories' => ['resourceName' => 'unregistered', 'embed' => true]]);
 
-        $category = $this->fetchArticles()[2]['categories'][0];
-
-        self::assertSame('ReverseMM Category A', $category['title']);
-        self::assertArrayHasKey('parent', $category);
-        self::assertCount(3, $category['items']);
+        self::assertSame(20, $this->fetchArticles()[2]['categories'][0]);
     }
 
     public function testEmbeddedDefaultModeCategoryExposesEveryColumn(): void

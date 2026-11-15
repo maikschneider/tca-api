@@ -63,7 +63,8 @@ All keys are optional.
    * - ``embed``
      - ``true`` or ``['depth' => N, 'columns' => [...]]`` (both keys optional) —
        inline related records instead of shallow stubs, optionally limited to
-       some of their columns. See :ref:`relations`.
+       some of their columns. Only records the related resource serves to
+       anyone are inlined, see :ref:`embed-access`.
    * - ``resourceName``
      - Override the related resource used for relation columns. Normally TCA
        API looks up the child resource by its DB ``foreign_table``. Set this

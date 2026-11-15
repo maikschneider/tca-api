@@ -338,7 +338,8 @@ final class HydraApiDocumentationBuilder
             return null;
         }
 
-        $embedsOnRead = $columnDef->embedDepth() > 0 && (!$config->isExplicitMode || $columnDef->isReadable());
+        $embedsOnRead = $columnDef->embedDepth() > 0 && (!$config->isExplicitMode || $columnDef->isReadable())
+            && (RelationSerializer::embedsResource($related, $columnDef, 'list') || RelationSerializer::embedsResource($related, $columnDef, 'show'));
 
         if (!$embedsOnRead) {
             return 'xsd:integer';
