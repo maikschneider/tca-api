@@ -31,6 +31,7 @@ final class WriteContextFactoryTest extends TestCase
     {
         $feUser = new \stdClass();
         $feUser->user = ['uid' => $uid, 'username' => $username];
+        $feUser->userGroups = [];
 
         $request = $this->createMock(ServerRequestInterface::class);
         $request->method('getAttribute')

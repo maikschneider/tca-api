@@ -6,7 +6,6 @@ namespace MaikSchneider\TcaApi\Security\Authentication;
 
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
-use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
  * The frontend and backend user that core's authentication middlewares
@@ -16,7 +15,8 @@ final class SessionAuthenticator implements AuthenticatorInterface
 {
     public function authenticate(ServerRequestInterface $request): AuthenticationResult
     {
-        $frontendUser = $request->getAttribute('frontend.user')?->user;
+        $frontendAuthentication = $request->getAttribute('frontend.user');
+        $frontendUser           = $frontendAuthentication?->user;
         if (!\is_array($frontendUser) || empty($frontendUser['uid'])) {
             $frontendUser = null;
         }
@@ -33,7 +33,8 @@ final class SessionAuthenticator implements AuthenticatorInterface
         return AuthenticationResult::authenticated(new Principal(
             frontendUserUid: (int)($frontendUser['uid'] ?? 0),
             frontendUsername: (string)($frontendUser['username'] ?? ''),
-            frontendGroupIds: GeneralUtility::intExplode(',', (string)($frontendUser['usergroup'] ?? ''), true),
+            // The groups core resolved for the session: enabled ones, subgroups included.
+            frontendGroupIds: $frontendUser !== null ? array_map(intval(...), array_keys($frontendAuthentication->userGroups)) : [],
             backendUserUid: (int)($backendUser?->user['uid'] ?? 0),
             backendUsername: (string)($backendUser?->user['username'] ?? ''),
             isBackendAdmin: (bool)$backendUser?->isAdmin(),

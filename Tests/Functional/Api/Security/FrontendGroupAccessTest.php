@@ -198,4 +198,35 @@ final class FrontendGroupAccessTest extends ApiFunctionalTestCase
         self::assertStringContainsString('application/ld+json', $response->getHeaderLine('Content-Type'));
         self::assertSame('hydra:Error', $body['@type']);
     }
+    // ── Groups are resolved as in the frontend ────────────────────────────────
+
+    public function testDisabledGroupGrantsNoAccess(): void
+    {
+        $this->getConnectionPool()->getConnectionForTable('fe_groups')->update('fe_groups', ['hidden' => 1], ['uid' => 1]);
+        $this->registerResource(self::RESOURCE, array_merge(self::BASE_CONFIG, [
+            'security' => ['show' => [AccessRole::FE_GROUP, [1]]],
+        ]));
+
+        $response = $this->executeFrontendSubRequest(
+            new InternalRequest('http://localhost/_api/' . self::RESOURCE . '/1'),
+            (new InternalRequestContext())->withFrontendUserId(20), // group 1 is disabled
+        );
+
+        self::assertSame(403, $response->getStatusCode());
+    }
+
+    public function testSubgroupGrantsAccess(): void
+    {
+        $this->getConnectionPool()->getConnectionForTable('fe_groups')->update('fe_groups', ['subgroup' => '3'], ['uid' => 2]);
+        $this->registerResource(self::RESOURCE, array_merge(self::BASE_CONFIG, [
+            'security' => ['show' => [AccessRole::FE_GROUP, [3]]],
+        ]));
+
+        $response = $this->executeFrontendSubRequest(
+            new InternalRequest('http://localhost/_api/' . self::RESOURCE . '/1'),
+            (new InternalRequestContext())->withFrontendUserId(21), // group 2 includes group 3
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+    }
 }

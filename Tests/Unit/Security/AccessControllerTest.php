@@ -39,12 +39,14 @@ final class AccessControllerTest extends TestCase
     }
 
     /**
-     * Build a minimal frontend-user stub with the given UID and group CSV.
+     * Build a minimal frontend-user stub with the given UID and group CSV; the
+     * groups are also the resolved ones, as core sets them for a session.
      */
     private function makeFrontendUser(int $uid, string $groups = ''): object
     {
         $feUser = new \stdClass();
         $feUser->user = ['uid' => $uid, 'usergroup' => $groups];
+        $feUser->userGroups = array_fill_keys(array_map(intval(...), array_filter(explode(',', $groups), static fn (string $id): bool => $id !== '')), []);
 
         return $feUser;
     }

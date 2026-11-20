@@ -11,6 +11,7 @@ use MaikSchneider\TcaApi\Security\Authentication\AuthenticationResult;
 use MaikSchneider\TcaApi\Security\Authentication\Principal;
 use MaikSchneider\TcaApi\Security\Authentication\RequestHeaderAuthenticatorInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use TYPO3\CMS\Core\Authentication\GroupResolver;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -79,7 +80,7 @@ final class ApiKeyAuthenticator implements RequestHeaderAuthenticatorInterface
 
     private function frontendUserPrincipal(ApiKey $apiKey, int $uid): ?Principal
     {
-        $user = $this->fetchUser('fe_users', $uid, ['username', 'usergroup']);
+        $user = $this->fetchUser('fe_users', $uid, ['uid', 'username', 'usergroup']);
         if ($user === null) {
             return null;
         }
@@ -87,7 +88,11 @@ final class ApiKeyAuthenticator implements RequestHeaderAuthenticatorInterface
         return new Principal(
             frontendUserUid: $uid,
             frontendUsername: (string)$user['username'],
-            frontendGroupIds: GeneralUtility::intExplode(',', (string)$user['usergroup'], true),
+            // Resolved as core does for a session: enabled groups, subgroups included.
+            frontendGroupIds: array_values(array_map(
+                static fn (array $group): int => (int)$group['uid'],
+                GeneralUtility::makeInstance(GroupResolver::class)->resolveGroupsForUser($user, 'fe_groups'),
+            )),
             scopes: $this->scopes($apiKey),
             source: self::SOURCE,
             credential: $this->credential($apiKey),

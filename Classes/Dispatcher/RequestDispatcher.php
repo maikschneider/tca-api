@@ -26,9 +26,11 @@ use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
 use TYPO3\CMS\Core\Site\Entity\SiteSettings;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\PathUtility;
 
 final class RequestDispatcher
@@ -441,7 +443,13 @@ final class RequestDispatcher
         sort($allowed);
         $allowedPart = ':allowed:' . json_encode($allowed, JSON_THROW_ON_ERROR);
 
-        return md5($sitePart . $operation . ':' . $config->resourceName . $uidPart . $languagePart . $pidPart . $allowedPart . ':' . json_encode($relevant, JSON_THROW_ON_ERROR));
+        // Records restricted to frontend user groups are read only by their members.
+        $groups = GeneralUtility::makeInstance(Context::class)->getPropertyFromAspect('frontend.user', 'groupIds', [0, -1]);
+        $groups = array_map(intval(...), \is_array($groups) ? $groups : []);
+        sort($groups, SORT_NUMERIC);
+        $groupPart = ':groups:' . implode(',', array_unique($groups));
+
+        return md5($sitePart . $operation . ':' . $config->resourceName . $uidPart . $languagePart . $pidPart . $allowedPart . $groupPart . ':' . json_encode($relevant, JSON_THROW_ON_ERROR));
     }
 
     private function internalError(\RuntimeException $e, SiteSettings $siteSettings): ResponseInterface

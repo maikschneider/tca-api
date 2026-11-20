@@ -15,7 +15,9 @@ use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
 use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
+use TYPO3\CMS\Core\Database\Query\Restriction\FrontendGroupRestriction;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 final class DataRepository
 {
@@ -38,7 +40,7 @@ final class DataRepository
             return [];
         }
 
-        $qb = $this->connectionPool->getQueryBuilderForTable($table);
+        $qb = $this->queryBuilder($table);
         $rows = $qb->select('*')
             ->from($table)
             ->where(
@@ -75,7 +77,7 @@ final class DataRepository
             return [];
         }
 
-        $qb = $this->connectionPool->getQueryBuilderForTable($table);
+        $qb = $this->queryBuilder($table);
         $qb->select('*')
             ->from($table)
             ->where(
@@ -108,7 +110,7 @@ final class DataRepository
      */
     public function findById(string $table, int $uid, ApiDefinition $config, ?SiteLanguage $language = null, bool $ignoreEnableFields = false): ?array
     {
-        $qb = $this->connectionPool->getQueryBuilderForTable($table);
+        $qb = $this->queryBuilder($table);
         if ($ignoreEnableFields) {
             $qb->getRestrictions()->removeAll()->add(new DeletedRestriction());
         }
@@ -132,7 +134,7 @@ final class DataRepository
 
     public function findCollection(string $table, array $constraints, int $limit, int $offset, array $order, ApiDefinition $config, ?SiteLanguage $language = null): array
     {
-        $qb = $this->connectionPool->getQueryBuilderForTable($table);
+        $qb = $this->queryBuilder($table);
         $qb->select('t.*')
             ->from($table, 't');
 
@@ -160,7 +162,7 @@ final class DataRepository
 
     public function count(string $table, array $constraints, ApiDefinition $config, ?SiteLanguage $language = null): int
     {
-        $qb = $this->connectionPool->getQueryBuilderForTable($table);
+        $qb = $this->queryBuilder($table);
         if ($this->needsStrictLanguageCount($config, $language)) {
             // Strict mode counts via applyLanguageOverlay, which needs the languageField
             // column to honour the sys_language_uid = -1 ("all languages") exemption.
@@ -206,7 +208,7 @@ final class DataRepository
             return [];
         }
 
-        $qb = $this->connectionPool->getQueryBuilderForTable($foreignTable);
+        $qb = $this->queryBuilder($foreignTable);
         $qb->select('f.*', 'mm.' . $mmParentKey . ' AS __parent_uid')
             ->from($foreignTable, 'f')
             ->join(
@@ -284,7 +286,7 @@ final class DataRepository
             return [];
         }
 
-        $qb = $this->connectionPool->getQueryBuilderForTable($mmTable);
+        $qb = $this->queryBuilder($mmTable);
         $qb->select('uid_local', 'uid_foreign', 'tablenames', 'fieldname', 'sorting_foreign')
             ->from($mmTable)
             ->where($qb->expr()->in(
@@ -357,7 +359,7 @@ final class DataRepository
             return [];
         }
 
-        $qb = $this->connectionPool->getQueryBuilderForTable($foreignTable);
+        $qb = $this->queryBuilder($foreignTable);
         $qb->select('*')
             ->from($foreignTable)
             ->where($qb->expr()->in(
@@ -397,6 +399,20 @@ final class DataRepository
         }
 
         return $grouped;
+    }
+
+    /**
+     * A query builder with the default restrictions plus the frontend user group
+     * restriction (enablecolumns fe_group), so records restricted to groups reach
+     * only their members, as in the frontend. The groups come from the request's
+     * frontend user context.
+     */
+    private function queryBuilder(string $table): QueryBuilder
+    {
+        $qb = $this->connectionPool->getQueryBuilderForTable($table);
+        $qb->getRestrictions()->add(GeneralUtility::makeInstance(FrontendGroupRestriction::class));
+
+        return $qb;
     }
 
     private function applyPidConstraint(QueryBuilder $qb, ApiDefinition $config, string $alias = ''): void
@@ -591,7 +607,7 @@ final class DataRepository
             return [];
         }
 
-        $qb = $this->connectionPool->getQueryBuilderForTable($table);
+        $qb = $this->queryBuilder($table);
         $rows = $qb->select('*')
             ->from($table)
             ->where(

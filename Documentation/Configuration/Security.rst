@@ -270,6 +270,20 @@ Behaviour notes
 -  ``OWNER`` is only meaningful on ``update`` and ``delete``; using it on
    ``list``/``show`` will always deny (no single record to compare against).
 
+Frontend user groups of records
+===============================
+
+Records restricted to frontend user groups (TCA ``enablecolumns.fe_group``,
+e.g. ``tt_content`` and ``pages`` "Access" settings) are served only to members
+of those groups, as the frontend renders them: on ``list`` and ``show``, in
+embedded and related records, and in counts. The groups come from the frontend
+user session. Callers without one, including API keys bound to a frontend
+user, read only records without a group restriction. The response cache keeps
+a separate entry per set of groups.
+
+``FE_GROUP`` roles use the same groups the frontend resolves for the user:
+disabled and deleted groups don't count, subgroups do.
+
 Table write restrictions
 ========================
 
