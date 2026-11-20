@@ -6,6 +6,7 @@ namespace MaikSchneider\TcaApi\DataAccess;
 
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
 use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
+use MaikSchneider\TcaApi\OperationHandler\ColumnFilterTrait;
 use MaikSchneider\TcaApi\Registry\ApiRegistry;
 use MaikSchneider\TcaApi\Security\AccessController;
 use MaikSchneider\TcaApi\Security\Authentication\Principal;
@@ -61,6 +62,8 @@ use TYPO3\CMS\Core\Utility\StringUtility;
 #[Autoconfigure(public: true)]
 final readonly class RelationInputResolver
 {
+    use ColumnFilterTrait;
+
     public function __construct(
         private AccessController $accessController,
         private FieldValidator $fieldValidator,
@@ -314,18 +317,21 @@ final readonly class RelationInputResolver
     }
 
     /**
-     * Prepare child data: set pid and record type, strip client-provided ownership columns,
-     * inject authenticated FE user as owner when sub-resource config has one.
+     * Prepare child data: keep only the columns the child resource writes, as a
+     * create on its own endpoint would (no password, system or ownership columns),
+     * set pid and record type, and inject the authenticated FE user as owner when
+     * the child resource has an ownership column.
      */
     private function prepareChildData(array $data, int $pid, ?int $ownerUid, ?ApiDefinition $subConfig): array
     {
-        $data['pid'] = $pid;
-
         if ($subConfig === null) {
-            return $data;
+            return ['pid' => $pid];
         }
 
         [, $recordType] = RecordTypeGuard::resolve($data, $subConfig, true);
+        $data = array_intersect_key($data, $this->filterWritableColumns($data, $subConfig, $recordType));
+        $data['pid'] = $pid;
+
         if ($recordType !== null) {
             $data[$subConfig->recordTypeField] = $recordType;
         }
