@@ -189,7 +189,8 @@ final class ResourceSerializer
         }
 
         foreach ($config->virtualProperties as $virtualPropertyName => $virtualPropDef) {
-            if ($config->isExplicitMode && !$virtualPropDef->isReadable($operation)) {
+            // A virtual property's own groups apply in default mode too.
+            if (($config->isExplicitMode || $virtualPropDef->hasGroups()) && !$virtualPropDef->isReadable($operation)) {
                 continue;
             }
             if ($fields !== [] && !\in_array($virtualPropertyName, $fields, true)) {

@@ -107,8 +107,9 @@ Visibility gate
 ===============
 
 Virtual properties respect the same serialization groups as regular columns.
-When any column has a ``groups`` key (explicit mode), virtual properties without
-``groups`` are excluded:
+A virtual property with ``groups`` appears only in those operations, in default
+mode too. When any column has a ``groups`` key (explicit mode), virtual
+properties without ``groups`` are excluded:
 
 ..  code-block:: php
 

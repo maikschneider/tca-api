@@ -168,7 +168,7 @@ final readonly class OpenApiSchemasBuilder
         }
 
         foreach ($config->virtualProperties as $vpName => $vpDef) {
-            if ($config->isExplicitMode && !$vpDef->isReadable()) {
+            if (($config->isExplicitMode || $vpDef->hasGroups()) && !$vpDef->isReadable()) {
                 continue;
             }
             $properties[$vpName] = $this->buildVirtualPropertySchema($vpDef, $config);
