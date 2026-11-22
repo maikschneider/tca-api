@@ -282,4 +282,86 @@ final class WriteInlineRelationsTest extends ApiFunctionalTestCase
 
         self::assertCount(3, $getBody['related_items_inline']);
     }
+    // ── Existing children of other records ─────────────────────────────────────
+
+    private function foreignArticleOf(int $colorUid): int
+    {
+        return (int)$this->getConnectionPool()->getConnectionForTable(self::COLOR_TABLE)
+            ->select(['foreign_article_id'], self::COLOR_TABLE, ['uid' => $colorUid])
+            ->fetchOne();
+    }
+
+    public function testScalarUidOnUpdateDoesNotMoveAnotherRecordsChild(): void
+    {
+        // Color 10 is an inline child of article 300.
+        $response = $this->executeApiWriteRequestAs('PATCH', '/_api/inline-articles/302', 1, ['related_items_inline' => '10']);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(300, $this->foreignArticleOf(10));
+    }
+
+    public function testScalarUidOnCreateDoesNotMoveAnotherRecordsChild(): void
+    {
+        $response = $this->executeApiWriteRequestAs('POST', '/_api/inline-articles', 1, ['title' => 'Thief', 'related_items_inline' => 10]);
+
+        self::assertSame(201, $response->getStatusCode());
+        self::assertSame(300, $this->foreignArticleOf(10));
+    }
+    public function testNestedRecordDoesNotMoveAnotherRecordsChild(): void
+    {
+        $this->registerResource('inline-parents', [
+            'general' => [
+                'table'        => self::ARTICLE_TABLE,
+                'resourceName' => 'inline-parents',
+                'resourceType' => 'Article',
+                'operations'   => ['list', 'show', 'create'],
+                'storagePid'   => 1,
+            ],
+            'columns' => [
+                'title'                => ['groups' => ['list', 'show', 'create'], 'required' => true],
+                'parent_id'            => ['groups' => ['list', 'show', 'create'], 'resourceName' => 'inline-parents'],
+                'related_items_inline' => ['groups' => ['list', 'show', 'create'], 'resourceName' => 'inline-colors'],
+            ],
+            'security' => ['create' => AccessRole::FE_USER],
+        ]);
+
+        $response = $this->executeApiWriteRequestAs('POST', '/_api/inline-parents', 1, [
+            'title'     => 'Child',
+            'parent_id' => ['title' => 'Nested parent', 'related_items_inline' => '10'],
+        ]);
+
+        self::assertSame(201, $response->getStatusCode());
+        self::assertSame(300, $this->foreignArticleOf(10));
+    }
+    public function testNestedRecordDoesNotMoveAnotherRecordsFileReference(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/sys_file.csv');
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/sys_file_reference_with_crop.csv');
+        $this->registerResource('inline-parents', [
+            'general' => [
+                'table'        => self::ARTICLE_TABLE,
+                'resourceName' => 'inline-parents',
+                'resourceType' => 'Article',
+                'operations'   => ['list', 'show', 'create'],
+                'storagePid'   => 1,
+            ],
+            'columns' => [
+                'title'         => ['groups' => ['list', 'show', 'create'], 'required' => true],
+                'parent_id'     => ['groups' => ['list', 'show', 'create'], 'resourceName' => 'inline-parents'],
+                'profile_photo' => ['groups' => ['list', 'show', 'create']],
+            ],
+            'security' => ['create' => AccessRole::FE_USER],
+        ]);
+
+        // File reference 10 belongs to article 410.
+        $response = $this->executeApiWriteRequestAs('POST', '/_api/inline-parents', 1, [
+            'title'     => 'Child',
+            'parent_id' => ['title' => 'Nested parent', 'profile_photo' => '10'],
+        ]);
+
+        self::assertSame(201, $response->getStatusCode());
+        $reference = $this->getConnectionPool()->getConnectionForTable('sys_file_reference')
+            ->select(['uid_foreign'], 'sys_file_reference', ['uid' => 10])->fetchOne();
+        self::assertSame(410, (int)$reference);
+    }
 }

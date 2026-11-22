@@ -94,6 +94,13 @@ final readonly class RelationInputResolver
         foreach ($body as $col => $value) {
             $tcaConfig = $GLOBALS['TCA'][$table]['columns'][$col]['config'] ?? null;
 
+            // An inline column owns its children: the DataHandler attaches a uid it
+            // is given by moving that record to this parent. Like integers in a
+            // list (see extractNewObjects()), a scalar links nothing.
+            if ($tcaConfig !== null && !is_array($value) && self::ownsChildRecords($tcaConfig)) {
+                continue;
+            }
+
             // Not a known TCA column or already scalar → pass through.
             // IRI strings (e.g. "/_api/sys-categories/1") on relation columns are resolved to integer UIDs.
             if ($tcaConfig === null || !is_array($value)) {
@@ -330,6 +337,13 @@ final readonly class RelationInputResolver
 
         [, $recordType] = RecordTypeGuard::resolve($data, $subConfig, true);
         $data = array_intersect_key($data, $this->filterWritableColumns($data, $subConfig, $recordType));
+        // The relations of a nested record are not resolved, so a raw inline value
+        // would reach the DataHandler and move the children it names.
+        $data = array_filter(
+            $data,
+            static fn (string|int $column): bool => !self::ownsChildRecords($GLOBALS['TCA'][$subConfig->table]['columns'][$column]['config'] ?? []),
+            ARRAY_FILTER_USE_KEY,
+        );
         $data['pid'] = $pid;
 
         if ($recordType !== null) {
@@ -353,6 +367,18 @@ final readonly class RelationInputResolver
         }
 
         return $data;
+    }
+
+    /**
+     * Whether a TCA column owns its related records (inline with foreign_field,
+     * file references): the DataHandler attaches a record it is given by moving
+     * it to the parent.
+     */
+    private static function ownsChildRecords(array $tcaConfig): bool
+    {
+        $type = $tcaConfig['type'] ?? '';
+
+        return $type === 'file' || ($type === 'inline' && ($tcaConfig['foreign_field'] ?? '') !== '');
     }
 
     /**
