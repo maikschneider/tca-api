@@ -14,7 +14,11 @@ use MaikSchneider\TcaApi\Configuration\ApiDefinition;
  */
 trait ColumnFilterTrait
 {
-    private function filterWritableColumns(array $body, ApiDefinition $config, ?string $recordType = null): array
+    /**
+     * @param string $operation create or update: explicit mode keeps the columns whose
+     *                          groups include it, so a create-only column is not updatable
+     */
+    private function filterWritableColumns(array $body, ApiDefinition $config, ?string $recordType, string $operation): array
     {
         $result = [];
 
@@ -29,7 +33,7 @@ trait ColumnFilterTrait
         } else {
             // Explicit mode
             foreach ($config->columns as $column => $columnDef) {
-                if (!$columnDef->isWritable()) {
+                if (!$columnDef->isWritable($operation)) {
                     continue;
                 }
 

@@ -62,7 +62,7 @@ final class WriteRelationsTest extends ApiFunctionalTestCase
         'columns' => [
             'title' => ['groups' => ['list', 'show', 'create', 'update'], 'required' => true],
             'color_id' => ['groups' => ['list', 'show', 'create', 'update'], 'resourceName' => 'relation-write-colors'],
-            'categories' => ['groups' => ['list', 'show', 'create'], 'resourceName' => 'relation-write-categories'],
+            'categories' => ['groups' => ['list', 'show', 'create', 'update'], 'resourceName' => 'relation-write-categories'],
         ],
         'security' => [
             'create' => AccessRole::FE_USER,

@@ -99,7 +99,8 @@ trait WriteOperationTrait
         // Pulled out before the relation resolver runs: a type=file column stores
         // the reference count, so its input is neither a scalar to write nor a
         // sys_file_reference uid to resolve.
-        $linkedFiles = $this->fileReferenceResolver->resolve($body, $config, $request);
+        $operation   = $creating ? 'create' : 'update';
+        $linkedFiles = $this->fileReferenceResolver->resolve($body, $config, $request, $operation);
         if ($linkedFiles->violations !== []) {
             return $this->hydraResponseBuilder->buildValidationError($linkedFiles->violations);
         }
@@ -109,11 +110,11 @@ trait WriteOperationTrait
             return $this->hydraResponseBuilder->buildValidationError($resolved->violations);
         }
 
-        $data        = $this->filterWritableColumns($resolved->scalarBody, $config, $targetType);
+        $data        = $this->filterWritableColumns($resolved->scalarBody, $config, $targetType, $operation);
         if ($creating && $recordType !== null) {
             $data[$config->recordTypeField] = $recordType;
         }
-        $storedFiles = $uploadedFiles !== [] ? $this->storeUploadedFiles($uploadedFiles, $config) : [];
+        $storedFiles = $uploadedFiles !== [] ? $this->storeUploadedFiles($uploadedFiles, $config, $operation) : [];
 
         // An uploaded file and a linked one on the same column would fight over the
         // same reference set, so the upload wins and the link is ignored.

@@ -336,7 +336,7 @@ final readonly class RelationInputResolver
         }
 
         [, $recordType] = RecordTypeGuard::resolve($data, $subConfig, true);
-        $data = array_intersect_key($data, $this->filterWritableColumns($data, $subConfig, $recordType));
+        $data = array_intersect_key($data, $this->filterWritableColumns($data, $subConfig, $recordType, 'create'));
         // The relations of a nested record are not resolved, so a raw inline value
         // would reach the DataHandler and move the children it names.
         $data = array_filter(

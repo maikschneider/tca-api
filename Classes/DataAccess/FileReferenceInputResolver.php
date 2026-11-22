@@ -47,7 +47,10 @@ final readonly class FileReferenceInputResolver
     {
     }
 
-    public function resolve(array $body, ApiDefinition $config, ?ServerRequestInterface $request = null): ResolvedFileReferenceInput
+    /**
+     * @param string $operation create or update; explicit mode resolves only columns writable on it
+     */
+    public function resolve(array $body, ApiDefinition $config, ?ServerRequestInterface $request = null, string $operation = ''): ResolvedFileReferenceInput
     {
         $remainingBody = $body;
         $references    = [];
@@ -57,7 +60,7 @@ final readonly class FileReferenceInputResolver
             if (($GLOBALS['TCA'][$config->table]['columns'][$column]['config']['type'] ?? '') !== 'file') {
                 continue;
             }
-            if ($config->isExplicitMode && $config->getColumn($column)?->isWritable() !== true) {
+            if ($config->isExplicitMode && $config->getColumn($column)?->isWritable($operation) !== true) {
                 continue;
             }
 

@@ -73,15 +73,19 @@ trait FileUploadTrait
      * the inline attachment in attachFileReferences().
      *
      * @param array<string, UploadedFile|list<UploadedFile>> $uploadedFiles
+     * @param string $operation create or update; explicit mode stores only columns writable on it
      * @return array<string, array<string, array>> column → [refKey → refData]
      */
-    private function storeUploadedFiles(array $uploadedFiles, ApiDefinition $config): array
+    private function storeUploadedFiles(array $uploadedFiles, ApiDefinition $config, string $operation): array
     {
         $stored = [];
 
         foreach ($uploadedFiles as $column => $fileOrFiles) {
             $columnDef = $config->getColumn($column);
             if ($columnDef === null || $columnDef->upload === null) {
+                continue;
+            }
+            if ($config->isExplicitMode && !$columnDef->isWritable($operation)) {
                 continue;
             }
 
