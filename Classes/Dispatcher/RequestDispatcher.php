@@ -131,7 +131,7 @@ final class RequestDispatcher
         }
 
         try {
-            $existingRecord = $this->resolveExistingRecord($operation, $ctx->uid, $config, $ctx->language);
+            $existingRecord = $this->resolveExistingRecord($operation, $ctx->uid, $config);
         } catch (StoragePidResolutionException $e) {
             return $this->internalError($e, $siteSettings);
         }
@@ -243,14 +243,18 @@ final class RequestDispatcher
     /**
      * Returns the existing record for update/delete, an empty array when no lookup is needed,
      * or false when the record does not exist (→ 404).
+     *
+     * The record is read without a language overlay: update and delete write the
+     * record with this uid, so access (e.g. OWNER) is decided on that record, not
+     * on a translation that may belong to someone else.
      */
-    private function resolveExistingRecord(string $operation, ?int $uid, ApiDefinition $config, ?SiteLanguage $language): array|false
+    private function resolveExistingRecord(string $operation, ?int $uid, ApiDefinition $config): array|false
     {
         if ($uid === null || !\in_array($operation, ['update', 'delete'], true)) {
             return [];
         }
 
-        return $this->dataRepository->findById($config->table, $uid, $config, $language) ?? false;
+        return $this->dataRepository->findById($config->table, $uid, $config) ?? false;
     }
 
     private function checkAccess(string $operation, ServerRequestInterface $request, ApiDefinition $config, array $existingRecord, SiteSettings $siteSettings): ?ResponseInterface
