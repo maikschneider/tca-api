@@ -46,6 +46,6 @@ final readonly class WrittenRecordSerializer
                 + ['@type' => $config->resourceType, 'uid' => $uid];
         }
 
-        return $this->serializer->serialize($row, $config, $baseUrl, [], ['__allowedResources' => $allowedResourceNames], -1, [], 'show');
+        return $this->serializer->serialize($row, $config, $baseUrl, [], ['__allowedResources' => $allowedResourceNames, '__request' => $request], -1, [], 'show');
     }
 }
