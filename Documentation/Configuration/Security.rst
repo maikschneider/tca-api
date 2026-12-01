@@ -97,7 +97,7 @@ Responses of write operations
 representation, but only to a caller the ``show`` role and scopes let read it.
 Anyone else receives only what identifies the record (``@id``, ``@type``,
 ``uid``): a write never reveals more than a read would. A resource without
-the ``show`` operation returns only these to everyone.
+the ``show`` operation returns only ``@type`` and ``uid``, to everyone.
 
 Callable voters
 ===============
@@ -278,8 +278,9 @@ e.g. ``tt_content`` and ``pages`` "Access" settings) are served only to members
 of those groups, as the frontend renders them: on ``list`` and ``show``, in
 embedded and related records, and in counts. The groups come from the frontend
 user session. Callers without one, including API keys bound to a frontend
-user, read only records without a group restriction. The response cache keeps
-a separate entry per set of groups.
+user, read only records without a group restriction and records set to "Hide at
+login" (``-1``). Records set to "Show at any login" (``-2``) require a logged-in
+frontend user. The response cache keeps a separate entry per set of groups.
 
 ``FE_GROUP`` roles use the same groups the frontend resolves for the user:
 disabled and deleted groups don't count, subgroups do.
