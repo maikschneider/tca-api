@@ -17,8 +17,9 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  * Page links follow the language of the API request.
  *
  * Site "main" (http://localhost/) has English (0), German (1, /de/) and Swiss
- * German (2, /de-ch/, falls back to 1 and 0). Site "other"
- * (http://other.localhost/) has English and German only.
+ * German (2, /de-ch/, falls back to 1 and 0), strict Austrian German (3, /de-at/,
+ * falls back to 1) and Liechtenstein German (4, /de-li/, falls back to 1). Site
+ * "other" (http://other.localhost/) has English and German only.
  *
  *   Page 900 /about    (main),  DE /ueber-uns
  *   Page 902 /imprint  (main),  no DE, hidden if not translated
@@ -112,6 +113,30 @@ final class TypoLinkLanguageTest extends ApiFunctionalTestCase
         );
 
         self::assertSame('http://localhost/de/ueber-uns', $url);
+    }
+
+    public static function fallbackChainProvider(): \Generator
+    {
+        yield 'strict language, page translated into its fallback' => [3, 't3://page?uid=900', 'http://localhost/de-at/ueber-uns'];
+        yield 'strict language, no translated fallback' => [3, 't3://page?uid=903', null];
+        yield 'fallback language, no translated fallback' => [4, 't3://page?uid=903', null];
+    }
+
+    #[Test]
+    #[DataProvider('fallbackChainProvider')]
+    public function pageLinkFollowsTheFallbackChainLikeTheFrontend(int $languageId, string $link, ?string $expected): void
+    {
+        unset($GLOBALS['TYPO3_REQUEST']);
+        $language = $this->get(SiteFinder::class)->getSiteByIdentifier('main')->getLanguageById($languageId);
+        $request  = (new ServerRequest('http://localhost/api/link-articles/7800'))->withAttribute('tca_api.language', $language);
+
+        $url = $this->get(TypoLinkProcessor::class)->process(
+            $link,
+            new ColumnDefinition(groups: null),
+            ['serializedRow' => [], 'rawRow' => [], 'request' => $request],
+        );
+
+        self::assertSame($expected, $url);
     }
 
     #[Test]

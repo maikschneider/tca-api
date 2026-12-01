@@ -38,6 +38,30 @@ languages:
     fallbacks: '1,0'
     flag: ch
     languageId: 2
+  -
+    title: Austrian German
+    enabled: true
+    locale: de_AT
+    hreflang: de-AT
+    base: /de-at/
+    websiteTitle: ''
+    navigationTitle: Österreichisch
+    fallbackType: strict
+    fallbacks: '1'
+    flag: at
+    languageId: 3
+  -
+    title: Liechtenstein German
+    enabled: true
+    locale: de_LI
+    hreflang: de-LI
+    base: /de-li/
+    websiteTitle: ''
+    navigationTitle: Liechtensteinisch
+    fallbackType: fallback
+    fallbacks: '1'
+    flag: li
+    languageId: 4
 rootPageId: 1
 websiteTitle: ''
 settings:
