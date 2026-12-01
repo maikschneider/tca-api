@@ -22,6 +22,11 @@ use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
  */
 final class FrontendGroupWriteTest extends ApiFunctionalTestCase
 {
+    protected array $testExtensionsToLoad = [
+        'tca_api',
+        __DIR__ . '/../../Fixtures/Extensions/test_record_type_relation',
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -39,7 +44,7 @@ final class FrontendGroupWriteTest extends ApiFunctionalTestCase
         }
     }
 
-    private function registerContent(mixed $writeRole, bool $cached = false): void
+    private function registerContent(mixed $writeRole, bool $cached = false, array $columns = []): void
     {
         $this->registerResource('fg-write', [
             'general' => [
@@ -53,7 +58,7 @@ final class FrontendGroupWriteTest extends ApiFunctionalTestCase
                 'header'   => ['groups' => ['list', 'show', 'create', 'update']],
                 'CType'    => ['groups' => ['create']],
                 'fe_group' => ['groups' => ['create']],
-            ],
+            ] + $columns,
             'security' => ['create' => $writeRole, 'update' => $writeRole, 'delete' => $writeRole],
             'cache'    => ['enabled' => $cached],
             'order'    => ['allowed' => ['uid'], 'default' => ['uid' => 'asc']],
@@ -144,6 +149,21 @@ final class FrontendGroupWriteTest extends ApiFunctionalTestCase
 
         self::assertSame(201, $response->getStatusCode());
         self::assertSame('For group 1', $this->decodeResponseBody($response)['header'] ?? null);
+    }
+
+    public function testWriteResponseEmbedsOnlyRelatedRecordsTheCallerMayRead(): void
+    {
+        $this->registerContent(AccessRole::FE_USER, columns: [
+            'tx_related_content' => ['groups' => ['show', 'update'], 'resourceName' => 'fg-write', 'embed' => true],
+        ]);
+
+        $member = $this->decodeResponseBody($this->executeApiWriteRequestAs('PATCH', '/_api/fg-write/790', 20, ['tx_related_content' => 791]));
+        self::assertSame('Element 791', $member['tx_related_content']['header'] ?? null);
+
+        $other = $this->decodeResponseBody($this->executeApiWriteRequestAs('PATCH', '/_api/fg-write/790', 21, ['header' => 'By group 2']));
+        self::assertSame('By group 2', $other['header'] ?? null);
+        self::assertIsNotArray($other['tx_related_content']);
+        self::assertSame($this->decodeResponseBody($this->executeApiRequestAs('/_api/fg-write/790', 21))['tx_related_content'], $other['tx_related_content']);
     }
 
     public function testHiddenAndDeletedRestrictedRecordsStayNotFound(): void
