@@ -91,10 +91,12 @@ final class RouteEnhancerProcessor implements ColumnProcessorInterface
         try {
             $site = $this->siteFinder->getSiteByPageId($pageId);
             $language = $this->linkLanguageResolver->resolve($site, $request);
-            if ($language !== null && !$this->linkLanguageResolver->isPageAvailable($pageId, $language)) {
-                return null;
+            if ($language !== null) {
+                if (!$this->linkLanguageResolver->isPageAvailable($pageId, $language)) {
+                    return null;
+                }
+                $queryParams['_language'] = $language;
             }
-            $queryParams['_language'] = $language;
             $uri  = $site->getRouter()->generateUri(
                 $pageId,
                 $queryParams,

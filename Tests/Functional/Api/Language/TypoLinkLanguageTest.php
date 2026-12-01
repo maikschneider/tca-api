@@ -142,6 +142,20 @@ final class TypoLinkLanguageTest extends ApiFunctionalTestCase
     }
 
     #[Test]
+    public function routeProcessorKeepsTheConfiguredLanguageWithoutRequestLanguage(): void
+    {
+        unset($GLOBALS['TYPO3_REQUEST']);
+
+        $url = $this->get(RouteEnhancerProcessor::class)->process(
+            null,
+            ColumnDefinition::fromArray(['route' => ['pid' => 911, 'parameters' => ['_language' => 1]]]),
+            ['serializedRow' => [], 'rawRow' => []],
+        );
+
+        self::assertSame('http://other.localhost/de/kontakt', $url);
+    }
+
+    #[Test]
     public function routeProcessorReadsLanguageFromContextRequest(): void
     {
         unset($GLOBALS['TYPO3_REQUEST']);
