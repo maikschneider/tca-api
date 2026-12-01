@@ -282,6 +282,12 @@ user, read only records without a group restriction and records set to "Hide at
 login" (``-1``). Records set to "Show at any login" (``-2``) require a logged-in
 frontend user. The response cache keeps a separate entry per set of groups.
 
+The groups restrict reading, not writing: whether a caller may ``update`` or
+``delete`` such a record is decided by the operation's role alone, as for any
+other record. Hidden, scheduled and deleted records still answer 404. The
+response of ``create`` and ``update`` is the record's ``show`` representation
+only for members of its groups; anyone else gets ``@id``, ``@type`` and ``uid``.
+
 ``FE_GROUP`` roles use the same groups the frontend resolves for the user:
 disabled and deleted groups don't count, subgroups do.
 
