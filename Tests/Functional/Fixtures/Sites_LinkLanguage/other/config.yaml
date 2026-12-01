@@ -24,5 +24,17 @@ languages:
     fallbacks: '0'
     flag: de
     languageId: 1
+  -
+    title: Austrian German
+    enabled: false
+    locale: de_AT
+    hreflang: de-AT
+    base: /de-at/
+    websiteTitle: ''
+    navigationTitle: Österreichisch
+    fallbackType: fallback
+    fallbacks: '1'
+    flag: at
+    languageId: 3
 rootPageId: 910
 websiteTitle: ''

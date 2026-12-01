@@ -64,9 +64,10 @@ final readonly class LinkLanguageResolver
     }
 
     /**
-     * Returns the target site's language with the id of the request language,
-     * else the first of its fallback languages the target site has, else the
-     * target site's default language. Null when the request has no language.
+     * Returns the target site's enabled language with the id of the request
+     * language, else the first of its fallback languages the target site has
+     * enabled, else the target site's default language. Null when the request
+     * has no language.
      */
     public function resolve(Site $targetSite, ?ServerRequestInterface $request): ?SiteLanguage
     {
@@ -75,10 +76,10 @@ final readonly class LinkLanguageResolver
             return null;
         }
 
+        $languages = $targetSite->getLanguages();
         foreach ([$requestLanguage->getLanguageId(), ...$requestLanguage->getFallbackLanguageIds()] as $languageId) {
-            try {
-                return $targetSite->getLanguageById($languageId);
-            } catch (\InvalidArgumentException) {
+            if (isset($languages[$languageId])) {
+                return $languages[$languageId];
             }
         }
 
