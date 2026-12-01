@@ -65,6 +65,10 @@ validation, pagination, and access control.
         PSR-14 events, custom operation handlers, request attributes, and
         extensibility.
 
+    ..  card:: :ref:`Upgrading <upgrade>`
+
+        What to check and change when updating to a new version.
+
     ..  card:: :ref:`Known Problems <known-problems>`
 
         Current limitations, known issues, and planned features.
@@ -81,4 +85,5 @@ validation, pagination, and access control.
     Configuration/Index
     ApiUsage/Index
     Developer/Index
+    Upgrade/Index
     KnownProblems/Index

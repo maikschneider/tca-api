@@ -248,7 +248,8 @@ from TCA:
     ],
 
 ``nestedWrite`` accepts the same shapes as a ``security`` entry: an
-``AccessRole``, an ``[AccessRole, groupIds]`` tuple, or a
+``AccessRole``, an ``[AccessRole::FE_GROUP, groupIds]`` or
+``[AccessRole::API_KEY, scopes]`` tuple, or a
 ``[class-string, method-string]`` callable.
 
 When the child table *is* registered, ``nestedWrite`` still wins for the access
