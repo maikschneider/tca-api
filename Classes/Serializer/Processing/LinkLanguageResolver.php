@@ -37,12 +37,18 @@ final readonly class LinkLanguageResolver
     /**
      * Whether the page can be linked in the language, as the frontend decides:
      * an untranslated page is served only if it is not set to hide if not
-     * translated and a fallback language is the default language or has a
-     * translation of the page.
+     * translated, and the first fallback language that is the default language
+     * or has a translation of the page applies, unless that is the default
+     * language and the page is hidden in it.
      */
     public function isPageAvailable(int $pageId, SiteLanguage $language): bool
     {
-        if ($language->getLanguageId() <= 0 || $this->isTranslated($pageId, [$language->getLanguageId()])) {
+        if ($language->getLanguageId() <= 0) {
+            return true;
+        }
+        $fallbackLanguageIds = $language->getFallbackLanguageIds();
+        $translatedLanguageIds = $this->translatedLanguageIds($pageId, [$language->getLanguageId(), ...$fallbackLanguageIds]);
+        if (\in_array($language->getLanguageId(), $translatedLanguageIds, true)) {
             return true;
         }
 
@@ -53,14 +59,21 @@ final readonly class LinkLanguageResolver
             ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($pageId, Connection::PARAM_INT)))
             ->executeQuery()
             ->fetchOne();
-        if ((new PageTranslationVisibility((int)$l18nConfiguration))->shouldHideTranslationIfNoTranslatedRecordExists()) {
+        $visibility = new PageTranslationVisibility((int)$l18nConfiguration);
+        if ($visibility->shouldHideTranslationIfNoTranslatedRecordExists()) {
             return false;
         }
 
-        $fallbackLanguageIds = $language->getFallbackLanguageIds();
+        foreach ($fallbackLanguageIds as $fallbackLanguageId) {
+            if ($fallbackLanguageId === 0) {
+                return !$visibility->shouldBeHiddenInDefaultLanguage();
+            }
+            if (\in_array($fallbackLanguageId, $translatedLanguageIds, true)) {
+                return true;
+            }
+        }
 
-        return \in_array(0, $fallbackLanguageIds, true)
-            || ($fallbackLanguageIds !== [] && $this->isTranslated($pageId, $fallbackLanguageIds));
+        return false;
     }
 
     /**
@@ -104,19 +117,20 @@ final readonly class LinkLanguageResolver
 
     /**
      * @param array<mixed> $languageIds
+     * @return list<int> The ids of those languages the page is translated into
      */
-    private function isTranslated(int $pageId, array $languageIds): bool
+    private function translatedLanguageIds(int $pageId, array $languageIds): array
     {
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
 
-        return (int)$queryBuilder
-            ->count('uid')
+        return array_map(intval(...), $queryBuilder
+            ->select('sys_language_uid')
             ->from('pages')
             ->where(
                 $queryBuilder->expr()->eq('l10n_parent', $queryBuilder->createNamedParameter($pageId, Connection::PARAM_INT)),
                 $queryBuilder->expr()->in('sys_language_uid', $queryBuilder->createNamedParameter($languageIds, Connection::PARAM_INT_ARRAY)),
             )
             ->executeQuery()
-            ->fetchOne() > 0;
+            ->fetchFirstColumn());
     }
 }
