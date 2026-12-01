@@ -96,6 +96,13 @@ set to "Hide at login"; there is no option to change this. Expect lower
 ``hydra:totalItems``, ``404`` on ``show`` and missing embedded or related
 records.
 
+In 2.3.1 ``update`` and ``delete`` of such a record also answered ``404`` to
+every caller without a frontend session in one of its groups: backend users,
+API keys and frontend users of other groups. From 2.3.2 on, the operation's
+``security`` role decides again. The response of ``create`` and ``update``
+shows such a record only to those members; anyone else gets ``@id``, ``@type``
+and ``uid``.
+
 ``FE_GROUP`` roles count the groups the frontend resolves for the user:
 subgroups of a listed group now grant access, disabled and deleted groups no
 longer do. See :ref:`security`.
