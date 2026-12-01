@@ -25,6 +25,8 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  *   Page 900 /about    (main),  DE /ueber-uns
  *   Page 902 /imprint  (main),  no DE, hidden if not translated
  *   Page 903 /team     (main),  no DE
+ *   Page 904 /internal (main),  no DE, hidden in the default language
+ *   Page 905 /shop     (main),  DE /laden, hidden in the default language
  *   Page 911 /contact  (other), DE /kontakt
  */
 final class TypoLinkLanguageTest extends ApiFunctionalTestCase
@@ -121,6 +123,8 @@ final class TypoLinkLanguageTest extends ApiFunctionalTestCase
         yield 'strict language, page translated into its fallback' => [3, 't3://page?uid=900', 'http://localhost/de-at/ueber-uns'];
         yield 'strict language, no translated fallback' => [3, 't3://page?uid=903', null];
         yield 'fallback language, no translated fallback' => [4, 't3://page?uid=903', null];
+        yield 'fallback to the default language of a page hidden in it' => [1, 't3://page?uid=904', null];
+        yield 'fallback to a translation of a page hidden in the default language' => [2, 't3://page?uid=905', 'http://localhost/de-ch/laden'];
         yield 'disabled language on the target site is skipped' => [3, 't3://page?uid=911', 'http://other.localhost/de/kontakt'];
     }
 

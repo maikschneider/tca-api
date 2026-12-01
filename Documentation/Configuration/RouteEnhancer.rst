@@ -240,11 +240,12 @@ The processor passes the language of the API request to the page router as
 (``/de/...``, ``/fr/...``, …). A target page on another site gets that site's
 enabled language with the same id, else the first of the request language's
 fallbacks the site has enabled, else its default language. As in the frontend,
-no URL is generated (``null``) for a page that is not translated into that
-language when the page is set to hide untranslated versions, or when none of
-the language's fallbacks is the default language or has a translation of the
-page. Without a request language, a ``_language`` set in ``parameters`` is
-kept.
+a page that is not translated into that language gets no URL (``null``) when it
+is set to hide untranslated versions. Otherwise the first of the language's
+fallbacks that is the default language or has a translation of the page
+applies; without one, or when it is the default language and the page is
+hidden in it, no URL is generated either. Without a request language, a
+``_language`` set in ``parameters`` is kept.
 
 For multi-language sites where the **detail page differs per language**, use
 TYPO3 site settings' language-aware overrides — the resolver picks up the
