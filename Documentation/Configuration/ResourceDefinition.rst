@@ -48,7 +48,8 @@ The ``general`` key defines the basic resource properties:
      - Set to ``'userinfo'`` to create a :ref:`userinfo endpoint <userinfo>`.
    * - ``operations``
      - Array of enabled operations: ``list``, ``show``, ``create``, ``update``,
-       ``delete``. Defaults to ``['list', 'show']`` when omitted.
+       ``delete``. Defaults to ``['list', 'show']`` when omitted. ``[]`` makes an
+       :ref:`embed-only resource <embed-access>` without an endpoint.
    * - ``itemsPerPage``
      - Default page size for list operations (overrides the global site setting).
    * - ``maxItemsPerPage``
