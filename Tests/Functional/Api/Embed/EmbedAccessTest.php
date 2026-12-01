@@ -300,6 +300,61 @@ final class EmbedAccessTest extends ApiFunctionalTestCase
         self::assertSame('Red', $this->findMember($list, 50)['color_id']['name'] ?? null);
     }
 
+    // ── Embed-only resources ('operations' => []) ────────────────────────────
+
+    public function testEmbedOnlyRelatedResourceIsEmbedded(): void
+    {
+        $this->registerColors([], ['operations' => []]);
+        $this->registerArticles();
+
+        self::assertSame(405, $this->executeApiRequest('/_api/ea-colors/1')->getStatusCode());
+
+        $show = $this->decodeResponseBody($this->executeApiRequest('/_api/ea-articles/50'));
+        $list = $this->decodeResponseBody($this->executeApiRequest('/_api/ea-articles'));
+
+        self::assertSame('Red', $show['color_id']['name'] ?? null);
+        self::assertArrayNotHasKey('@id', $show['color_id']);
+        self::assertSame('Red', $this->findMember($list, 50)['color_id']['name'] ?? null);
+        self::assertSame(['Red', 'Blue'], array_column($this->findMember($list, 200)['related_colors'], 'name'));
+    }
+
+    public function testEmbedOnlyRelatedResourceUsesItsColumns(): void
+    {
+        $this->registerColors([], ['operations' => []], [
+            'name' => ['groups' => ['list', 'show']],
+            'hex'  => ['groups' => ['show']],
+        ]);
+        $this->registerArticles();
+
+        $show = $this->decodeResponseBody($this->executeApiRequest('/_api/ea-articles/50'));
+        $list = $this->decodeResponseBody($this->executeApiRequest('/_api/ea-articles'));
+
+        self::assertArrayHasKey('hex', $show['color_id']);
+        self::assertArrayNotHasKey('hex', $this->findMember($list, 50)['color_id']);
+    }
+
+    public function testEmbedOnlyRelatedResourceFollowsItsSecurity(): void
+    {
+        $this->registerColors(['show' => AccessRole::FE_USER], ['operations' => []]);
+        $this->registerArticles();
+
+        $show = $this->decodeResponseBody($this->executeApiRequestAs('/_api/ea-articles/50', 1));
+        $list = $this->decodeResponseBody($this->executeApiRequest('/_api/ea-articles'));
+
+        self::assertSame(1, $show['color_id']);
+        self::assertSame('Red', $this->findMember($list, 50)['color_id']['name'] ?? null);
+    }
+
+    public function testRecordOutsideEmbedOnlyResourcePidsIsNotEmbedded(): void
+    {
+        $this->registerColors([], ['operations' => [], 'readStoragePids' => [99]]);
+        $this->registerArticles();
+
+        $body = $this->decodeResponseBody($this->executeApiRequest('/_api/ea-articles/50'));
+
+        self::assertSame(1, $body['color_id']);
+    }
+
     // ── userinfo resources ───────────────────────────────────────────────────
 
     public function testUserInfoResourceIsNeverEmbedded(): void

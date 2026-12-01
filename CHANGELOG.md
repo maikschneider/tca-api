@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Embed-only resources embed again.** Since 2.3.1 a related resource had to offer `list` or `show` in `general.operations` for its records to embed, so a resource with `'operations' => []`, which has no endpoint and only configures how its records embed (columns, processors, virtual properties), rendered uids instead of embedded records. Such a resource now counts as offering `list` and `show` for embeds: its records embed while its `security` role for the operation is `PUBLIC` (the default), within its `storagePid`/`readStoragePids` and `recordTypes`. Resources that drop `list` or `show` while offering other operations still render references.
+
 ## [2.3.1] - 2026-12-01
 
 ### Security

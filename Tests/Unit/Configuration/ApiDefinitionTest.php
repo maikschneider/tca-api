@@ -1176,4 +1176,42 @@ final class ApiDefinitionTest extends TestCase
         self::assertFalse($def->isAddressable());
         self::assertSame(AccessRole::BE_USER, $def->readRole('show'));
     }
+
+    #[Test]
+    public function readRoleOfAnEmbedOnlyResourceIsItsSecurityRole(): void
+    {
+        $cfg = self::minimalConfig();
+        $cfg['general']['operations'] = [];
+        $cfg['security'] = ['show' => AccessRole::FE_USER];
+        $def = ApiDefinition::fromArray($cfg);
+
+        self::assertTrue($def->embedOnly);
+        self::assertFalse($def->isAddressable());
+        self::assertSame(AccessRole::PUBLIC, $def->readRole('list'));
+        self::assertSame(AccessRole::FE_USER, $def->readRole('show'));
+        self::assertSame(AccessRole::DISABLED, $def->readRole('create'));
+    }
+
+    #[Test]
+    public function removingTheItemEndpointDoesNotMakeAResourceEmbedOnly(): void
+    {
+        $cfg = self::minimalConfig();
+        $cfg['general']['operations'] = ['show'];
+        $def = ApiDefinition::fromArray($cfg)->withoutItemEndpoint();
+
+        self::assertSame([], $def->operations);
+        self::assertFalse($def->embedOnly);
+        self::assertSame(AccessRole::DISABLED, $def->readRole('list'));
+        self::assertSame(AccessRole::PUBLIC, $def->readRole('show'));
+    }
+
+    #[Test]
+    public function userInfoResourceWithoutOperationsIsNotEmbedOnly(): void
+    {
+        $def = ApiDefinition::fromArray([
+            'general' => ['type' => 'userinfo', 'table' => 'fe_users', 'resourceName' => 'me', 'resourceType' => 'Me', 'operations' => []],
+        ]);
+
+        self::assertFalse($def->embedOnly);
+    }
 }

@@ -80,6 +80,7 @@ final readonly class ApiDefinition
         private readonly ?array $resolvedTypeColumnMaps = null,
         public readonly ?string $storagePidSetting = null,
         public readonly bool $itemEndpointRemoved = false,
+        public readonly bool $embedOnly = false,
     ) {
     }
 
@@ -127,10 +128,16 @@ final readonly class ApiDefinition
      * the operation's security role if the resource offers it, DISABLED if it
      * doesn't. securityRole() falls back to PUBLIC for list and show even when the
      * resource has no such endpoint, which must not make its records readable.
+     *
+     * An embed-only resource ('operations' => [] in its config) offers no endpoint
+     * at all: it describes how its records embed into others, so its list and
+     * show roles apply to those embeds.
      */
     public function readRole(string $operation): mixed
     {
-        $offered = $this->hasOperation($operation) || ($operation === 'show' && $this->itemEndpointRemoved);
+        $offered = $this->hasOperation($operation)
+            || ($operation === 'show' && $this->itemEndpointRemoved)
+            || ($this->embedOnly && \in_array($operation, self::READ_OPERATIONS, true));
 
         return $offered ? $this->securityRole($operation) : AccessRole::DISABLED;
     }
@@ -617,6 +624,7 @@ final readonly class ApiDefinition
             typeSchemas:            $typeSchemas,
             resolvedTypeColumnMaps: $typeColumnMaps,
             storagePidSetting:      $storagePidSetting,
+            embedOnly:              ($general['operations'] ?? null) === [] && $generalType !== 'userinfo',
         );
     }
 

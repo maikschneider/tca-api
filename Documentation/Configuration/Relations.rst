@@ -92,6 +92,13 @@ or uid, as without ``embed``.
     reference, for every caller alike, so
     the response does not depend on who asks and stays cacheable. Scopes of
     an API key do not apply to these public records.
+*   **Embed-only resources.** A resource with ``'operations' => []`` has no
+    endpoint of its own and only describes how its records embed: its
+    ``columns``, processors and virtual properties. It counts as offering
+    ``list`` and ``show`` for embeds, so its records embed while its
+    ``security`` role for the operation is ``PUBLIC`` (the default). Set
+    ``'security' => ['list' => AccessRole::DISABLED, 'show' => AccessRole::DISABLED]``
+    to render references instead.
 *   **Scope.** Only records on the related resource's pages (``storagePid``,
     ``readStoragePids``) and of its ``recordTypes`` are embedded.
 *   **Tables without a resource** embed only with ``embed.columns``, which
