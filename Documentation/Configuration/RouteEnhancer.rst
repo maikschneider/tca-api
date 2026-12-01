@@ -238,8 +238,8 @@ Language handling
 The processor passes the language of the API request to the page router as
 ``_language``, so the URL is anchored to the matching language base
 (``/de/...``, ``/fr/...``, …). A target page on another site gets that site's
-language with the same id, else the first of the request language's fallbacks
-the site has, else its default language. As in the frontend,
+enabled language with the same id, else the first of the request language's
+fallbacks the site has enabled, else its default language. As in the frontend,
 no URL is generated (``null``) for a page that is not translated into that
 language when the page is set to hide untranslated versions, or when none of
 the language's fallbacks is the default language or has a translation of the

@@ -19,7 +19,8 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  * Site "main" (http://localhost/) has English (0), German (1, /de/) and Swiss
  * German (2, /de-ch/, falls back to 1 and 0), strict Austrian German (3, /de-at/,
  * falls back to 1) and Liechtenstein German (4, /de-li/, falls back to 1). Site
- * "other" (http://other.localhost/) has English and German only.
+ * "other" (http://other.localhost/) has English, German and a disabled Austrian
+ * German.
  *
  *   Page 900 /about    (main),  DE /ueber-uns
  *   Page 902 /imprint  (main),  no DE, hidden if not translated
@@ -120,6 +121,7 @@ final class TypoLinkLanguageTest extends ApiFunctionalTestCase
         yield 'strict language, page translated into its fallback' => [3, 't3://page?uid=900', 'http://localhost/de-at/ueber-uns'];
         yield 'strict language, no translated fallback' => [3, 't3://page?uid=903', null];
         yield 'fallback language, no translated fallback' => [4, 't3://page?uid=903', null];
+        yield 'disabled language on the target site is skipped' => [3, 't3://page?uid=911', 'http://other.localhost/de/kontakt'];
     }
 
     #[Test]
