@@ -36,30 +36,14 @@ final readonly class LinkLanguageResolver
 
     /**
      * Whether the page can be linked in the language, as the frontend decides:
-     * an untranslated page is not served in a language with fallback type
-     * "strict", nor when the page is set to hide if not translated.
+     * an untranslated page is served only if it is not set to hide if not
+     * translated and a fallback language is the default language or has a
+     * translation of the page.
      */
     public function isPageAvailable(int $pageId, SiteLanguage $language): bool
     {
-        if ($language->getLanguageId() <= 0) {
+        if ($language->getLanguageId() <= 0 || $this->isTranslated($pageId, [$language->getLanguageId()])) {
             return true;
-        }
-
-        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
-        $translated = $queryBuilder
-            ->count('uid')
-            ->from('pages')
-            ->where(
-                $queryBuilder->expr()->eq('l10n_parent', $queryBuilder->createNamedParameter($pageId, Connection::PARAM_INT)),
-                $queryBuilder->expr()->eq('sys_language_uid', $queryBuilder->createNamedParameter($language->getLanguageId(), Connection::PARAM_INT)),
-            )
-            ->executeQuery()
-            ->fetchOne();
-        if ((int)$translated > 0) {
-            return true;
-        }
-        if ($language->getFallbackType() === 'strict') {
-            return false;
         }
 
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
@@ -69,8 +53,14 @@ final readonly class LinkLanguageResolver
             ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($pageId, Connection::PARAM_INT)))
             ->executeQuery()
             ->fetchOne();
+        if ((new PageTranslationVisibility((int)$l18nConfiguration))->shouldHideTranslationIfNoTranslatedRecordExists()) {
+            return false;
+        }
 
-        return !(new PageTranslationVisibility((int)$l18nConfiguration))->shouldHideTranslationIfNoTranslatedRecordExists();
+        $fallbackLanguageIds = $language->getFallbackLanguageIds();
+
+        return \in_array(0, $fallbackLanguageIds, true)
+            || ($fallbackLanguageIds !== [] && $this->isTranslated($pageId, $fallbackLanguageIds));
     }
 
     /**
@@ -109,5 +99,23 @@ final readonly class LinkLanguageResolver
             }
         }
         return null;
+    }
+
+    /**
+     * @param array<mixed> $languageIds
+     */
+    private function isTranslated(int $pageId, array $languageIds): bool
+    {
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
+
+        return (int)$queryBuilder
+            ->count('uid')
+            ->from('pages')
+            ->where(
+                $queryBuilder->expr()->eq('l10n_parent', $queryBuilder->createNamedParameter($pageId, Connection::PARAM_INT)),
+                $queryBuilder->expr()->in('sys_language_uid', $queryBuilder->createNamedParameter($languageIds, Connection::PARAM_INT_ARRAY)),
+            )
+            ->executeQuery()
+            ->fetchOne() > 0;
     }
 }
