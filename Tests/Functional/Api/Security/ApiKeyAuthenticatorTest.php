@@ -106,6 +106,27 @@ final class ApiKeyAuthenticatorTest extends ApiFunctionalTestCase
         self::assertSame(403, $this->request('PUT', '/_api/keyed-arts/90', ['X-API-Key' => $otherKey], ['title' => 'Not owner'])->getStatusCode());
     }
 
+    public function testFrontendUserBoundKeyUpdatesARecordRestrictedToTheUsersGroup(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/fe_groups.csv');
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/fe_users_with_groups.csv');
+        $this->getConnectionPool()->getConnectionForTable('tt_content')->insert('tt_content', [
+            'uid' => 795, 'pid' => 1, 'CType' => 'header', 'header' => 'Group 1 only', 'fe_group' => '1',
+        ]);
+        $this->registerResource('keyed-content', [
+            'general'  => ['table' => 'tt_content', 'resourceName' => 'keyed-content', 'resourceType' => 'Content', 'operations' => ['show', 'update']],
+            'columns'  => ['header' => ['groups' => ['show', 'update']]],
+            'security' => ['update' => AccessRole::FE_USER],
+        ]);
+        $key = $this->createKey('Group 1 script', feUser: 20);
+
+        $response = $this->request('PATCH', '/_api/keyed-content/795', ['X-API-Key' => $key], ['header' => 'Via key']);
+
+        self::assertSame(200, $response->getStatusCode());
+        // Records restricted to groups are read only with a frontend session.
+        self::assertSame(['@id' => '/_api/keyed-content/795', '@type' => 'Content', 'uid' => 795], $this->decodeResponseBody($response));
+    }
+
     public function testBackendUserBoundKeyHonoursTheAdminFlag(): void
     {
         $editorKey = $this->createKey('Editor', beUser: 3);

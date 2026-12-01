@@ -246,7 +246,8 @@ final class RequestDispatcher
      *
      * The record is read without a language overlay: update and delete write the
      * record with this uid, so access (e.g. OWNER) is decided on that record, not
-     * on a translation that may belong to someone else.
+     * on a translation that may belong to someone else. Its frontend user groups
+     * restrict reading it, not writing it: the write role decides.
      */
     private function resolveExistingRecord(string $operation, ?int $uid, ApiDefinition $config): array|false
     {
@@ -254,7 +255,7 @@ final class RequestDispatcher
             return [];
         }
 
-        return $this->dataRepository->findById($config->table, $uid, $config) ?? false;
+        return $this->dataRepository->findById($config->table, $uid, $config, ignoreFrontendGroups: true) ?? false;
     }
 
     private function checkAccess(string $operation, ServerRequestInterface $request, ApiDefinition $config, array $existingRecord, SiteSettings $siteSettings): ?ResponseInterface

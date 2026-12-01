@@ -107,12 +107,18 @@ final class DataRepository
      * @param bool $ignoreEnableFields Also return a hidden or scheduled record (enable fields
      *                                 hidden, starttime, endtime); deleted records stay excluded.
      *                                 Used to read a record back after a write, which may hide it.
+     * @param bool $ignoreFrontendGroups Also return a record restricted to frontend user groups
+     *                                   the request's user is not a member of. Used to find the
+     *                                   record a write targets, whose access role decides.
      */
-    public function findById(string $table, int $uid, ApiDefinition $config, ?SiteLanguage $language = null, bool $ignoreEnableFields = false): ?array
+    public function findById(string $table, int $uid, ApiDefinition $config, ?SiteLanguage $language = null, bool $ignoreEnableFields = false, bool $ignoreFrontendGroups = false): ?array
     {
         $qb = $this->queryBuilder($table);
         if ($ignoreEnableFields) {
             $qb->getRestrictions()->removeAll()->add(new DeletedRestriction());
+        }
+        if ($ignoreFrontendGroups) {
+            $qb->getRestrictions()->removeByType(FrontendGroupRestriction::class);
         }
         $qb->select('*')
             ->from($table)
