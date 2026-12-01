@@ -105,7 +105,10 @@ trait WriteOperationTrait
             return $this->hydraResponseBuilder->buildValidationError($linkedFiles->violations);
         }
 
-        $resolved = $this->relationResolver->resolve($linkedFiles->body, $config, StoragePidResolver::writePid($config), $request);
+        // Narrowed before resolving, as a nested object becomes a child record of
+        // its own even when the parent's column is then dropped.
+        $writableBody = array_intersect_key($linkedFiles->body, $this->filterWritableColumns($linkedFiles->body, $config, $targetType, $operation));
+        $resolved     = $this->relationResolver->resolve($writableBody, $config, StoragePidResolver::writePid($config), $request);
         if ($resolved->violations !== []) {
             return $this->hydraResponseBuilder->buildValidationError($resolved->violations);
         }
