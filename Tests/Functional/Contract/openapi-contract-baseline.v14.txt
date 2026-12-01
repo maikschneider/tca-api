@@ -11,7 +11,6 @@ GET /_api/grp-articles/{uid} 200 /related_items/*: additionalProperties (@id, ti
 GET /_api/qc-articles 200 /hydra:member/*/related_items/*: additionalProperties (@id, name)
 GET /_api/rm-categories/{uid} 200 /items/*: additionalProperties (@id, title, color_id, categories, profile_photo, first_name, downloads, article_url)
 GET /_api/ur-articles/{uid} 200 /related_items/*: additionalProperties (@id, title, note_id, related_pages, related_items)
-GET /_api/ur-articles/{uid} 200 /related_items/*: additionalProperties (title)
 GET /api/fbu-articles 200 /hydra:member/*/related_items/*: additionalProperties (@id, name)
 GET /api/fbu-articles 200 /hydra:member/*/related_items/*: additionalProperties (@id, title, color_id, related_colors, related_items)
 GET /api/fbu-articles/{uid} 200 /related_items/*: additionalProperties (@id, name)
