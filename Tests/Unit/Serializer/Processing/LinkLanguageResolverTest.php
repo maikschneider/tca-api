@@ -7,6 +7,7 @@ namespace MaikSchneider\TcaApi\Tests\Unit\Serializer\Processing;
 use MaikSchneider\TcaApi\Serializer\Processing\LinkLanguageResolver;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Site\Entity\Site;
@@ -32,6 +33,11 @@ final class LinkLanguageResolverTest extends TestCase
         ]]);
     }
 
+    private function resolver(): LinkLanguageResolver
+    {
+        return new LinkLanguageResolver(self::createStub(ConnectionPool::class), new Context());
+    }
+
     private function request(int $languageId): ServerRequest
     {
         return (new ServerRequest('https://source.example/'))
@@ -41,7 +47,7 @@ final class LinkLanguageResolverTest extends TestCase
     #[Test]
     public function withoutRequestLanguageReturnsNull(): void
     {
-        $resolver = new LinkLanguageResolver(self::createStub(ConnectionPool::class));
+        $resolver = $this->resolver();
 
         self::assertNull($resolver->resolve($this->target, null));
         self::assertNull($resolver->resolve($this->target, new ServerRequest('https://source.example/')));
@@ -50,7 +56,7 @@ final class LinkLanguageResolverTest extends TestCase
     #[Test]
     public function returnsTargetLanguageWithTheSameId(): void
     {
-        $language = (new LinkLanguageResolver(self::createStub(ConnectionPool::class)))->resolve($this->target, $this->request(1));
+        $language = $this->resolver()->resolve($this->target, $this->request(1));
 
         self::assertSame(1, $language?->getLanguageId());
         self::assertSame('https://target.example/de/', (string)$language->getBase());
@@ -59,13 +65,13 @@ final class LinkLanguageResolverTest extends TestCase
     #[Test]
     public function returnsFirstFallbackTheTargetHas(): void
     {
-        self::assertSame(1, (new LinkLanguageResolver(self::createStub(ConnectionPool::class)))->resolve($this->target, $this->request(2))?->getLanguageId());
+        self::assertSame(1, $this->resolver()->resolve($this->target, $this->request(2))?->getLanguageId());
     }
 
     #[Test]
     public function returnsTargetDefaultWhenNoFallbackMatches(): void
     {
-        self::assertSame(0, (new LinkLanguageResolver(self::createStub(ConnectionPool::class)))->resolve($this->target, $this->request(3))?->getLanguageId());
+        self::assertSame(0, $this->resolver()->resolve($this->target, $this->request(3))?->getLanguageId());
     }
 
     #[Test]
@@ -73,7 +79,7 @@ final class LinkLanguageResolverTest extends TestCase
     {
         $request = $this->request(1)->withAttribute('language', $this->source->getLanguageById(0));
 
-        self::assertSame(1, (new LinkLanguageResolver(self::createStub(ConnectionPool::class)))->requestLanguage($request)?->getLanguageId());
+        self::assertSame(1, $this->resolver()->requestLanguage($request)?->getLanguageId());
     }
 
     #[Test]
@@ -82,7 +88,7 @@ final class LinkLanguageResolverTest extends TestCase
         $request = (new ServerRequest('https://source.example/'))
             ->withAttribute('language', $this->source->getLanguageById(1));
 
-        self::assertInstanceOf(SiteLanguage::class, (new LinkLanguageResolver(self::createStub(ConnectionPool::class)))->requestLanguage($request));
-        self::assertSame(1, (new LinkLanguageResolver(self::createStub(ConnectionPool::class)))->requestLanguage($request)->getLanguageId());
+        self::assertInstanceOf(SiteLanguage::class, $this->resolver()->requestLanguage($request));
+        self::assertSame(1, $this->resolver()->requestLanguage($request)->getLanguageId());
     }
 }
