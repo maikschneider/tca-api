@@ -136,7 +136,8 @@ final readonly class LinkLanguageResolver
     {
         $workspaceId = (int)$this->context->getPropertyFromAspect('workspace', 'id', 0);
         $includeHiddenPages = (int)$this->context->getPropertyFromAspect('visibility', 'includeHiddenPages', false);
-        $key = $workspaceId . ':' . $includeHiddenPages . ':' . $pageId;
+        $includeScheduledRecords = (int)$this->context->getPropertyFromAspect('visibility', 'includeScheduledRecords', false);
+        $key = $workspaceId . ':' . $includeHiddenPages . ':' . $includeScheduledRecords . ':' . $pageId;
         $pages = $this->pageLanguages[$request] ?? [];
         if (isset($pages[$key])) {
             return $pages[$key];

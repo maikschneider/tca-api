@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\Tests\Functional\Api\Language;
 
 use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
+use MaikSchneider\TcaApi\Serializer\Processing\LinkLanguageResolver;
 use MaikSchneider\TcaApi\Serializer\Processing\RouteEnhancerProcessor;
 use MaikSchneider\TcaApi\Serializer\Processing\TypoLinkProcessor;
 use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
@@ -36,6 +37,7 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  *   Page 925 /blog     (main),  DE /blog-de, hidden in workspace 1
  *   Page 928 /archive  (main),  DE /archiv, hidden
  *   Page 930 /press    (main),  DE /presse, hidden live, visible in workspace 1
+ *   Page 935 /sale     (main),  DE /angebot, expired
  *   Page 911 /contact  (other), DE /kontakt
  */
 final class TypoLinkLanguageTest extends ApiFunctionalTestCase
@@ -186,6 +188,20 @@ final class TypoLinkLanguageTest extends ApiFunctionalTestCase
         );
 
         self::assertSame($expected, $url);
+    }
+
+    #[Test]
+    public function availabilityFollowsAVisibilityChangeWithinTheRequest(): void
+    {
+        $context  = $this->get(Context::class);
+        $resolver = $this->get(LinkLanguageResolver::class);
+        $language = $this->get(SiteFinder::class)->getSiteByIdentifier('main')->getLanguageById(4);
+        $request  = new ServerRequest('http://localhost/api/link-articles/7800');
+
+        $context->setAspect('visibility', new VisibilityAspect(false, false, false, true));
+        self::assertTrue($resolver->isPageAvailable(935, $language, $request));
+        $context->setAspect('visibility', new VisibilityAspect());
+        self::assertFalse($resolver->isPageAvailable(935, $language, $request));
     }
 
     #[Test]
