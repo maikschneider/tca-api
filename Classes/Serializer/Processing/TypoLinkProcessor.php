@@ -59,8 +59,9 @@ final class TypoLinkProcessor implements ColumnProcessorInterface
             $linkLanguage = $queryParams['_language'] ?? $queryParams['L'] ?? null;
             unset($queryParams['L']);
             if ($linkLanguage === null) {
-                $linkLanguage = $this->linkLanguageResolver->resolve($site, LinkLanguageResolver::contextRequest($context));
-                if ($linkLanguage !== null && !$this->linkLanguageResolver->isPageAvailable($pageId, $linkLanguage)) {
+                $request = LinkLanguageResolver::contextRequest($context);
+                $linkLanguage = $this->linkLanguageResolver->resolve($site, $request);
+                if ($linkLanguage !== null && $request !== null && !$this->linkLanguageResolver->isPageAvailable($pageId, $linkLanguage, $request)) {
                     return null;
                 }
             }
