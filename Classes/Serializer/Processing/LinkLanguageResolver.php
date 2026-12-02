@@ -19,10 +19,18 @@ use TYPO3\CMS\Core\Type\Bitmask\PageTranslationVisibility;
  */
 final readonly class LinkLanguageResolver
 {
+    /**
+     * Per request, so a collection linking the same page reads it once.
+     *
+     * @var \WeakMap<ServerRequestInterface, array<string, array{int, list<int>}>>
+     */
+    private \WeakMap $pageLanguages;
+
     public function __construct(
         private ConnectionPool $connectionPool,
         private Context $context,
     ) {
+        $this->pageLanguages = new \WeakMap();
     }
 
     /**
@@ -45,30 +53,22 @@ final readonly class LinkLanguageResolver
      * or has a translation of the page applies, unless that is the default
      * language and the page is hidden in it.
      */
-    public function isPageAvailable(int $pageId, SiteLanguage $language): bool
+    public function isPageAvailable(int $pageId, SiteLanguage $language, ServerRequestInterface $request): bool
     {
         if ($language->getLanguageId() <= 0) {
             return true;
         }
-        $fallbackLanguageIds = $language->getFallbackLanguageIds();
-        $translatedLanguageIds = $this->translatedLanguageIds($pageId, [$language->getLanguageId(), ...$fallbackLanguageIds]);
+        [$l18nConfiguration, $translatedLanguageIds] = $this->pageLanguages($pageId, $request);
         if (\in_array($language->getLanguageId(), $translatedLanguageIds, true)) {
             return true;
         }
 
-        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
-        $l18nConfiguration = $queryBuilder
-            ->select('l18n_cfg')
-            ->from('pages')
-            ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($pageId, Connection::PARAM_INT)))
-            ->executeQuery()
-            ->fetchOne();
-        $visibility = new PageTranslationVisibility((int)$l18nConfiguration);
+        $visibility = new PageTranslationVisibility($l18nConfiguration);
         if ($visibility->shouldHideTranslationIfNoTranslatedRecordExists()) {
             return false;
         }
 
-        foreach ($fallbackLanguageIds as $fallbackLanguageId) {
+        foreach ($language->getFallbackLanguageIds() as $fallbackLanguageId) {
             if ($fallbackLanguageId === 0) {
                 return !$visibility->shouldBeHiddenInDefaultLanguage();
             }
@@ -120,22 +120,42 @@ final readonly class LinkLanguageResolver
     }
 
     /**
-     * @param array<mixed> $languageIds
-     * @return list<int> The ids of those languages the page is translated into
+     * @return array{int, list<int>} The l18n_cfg of the page and the ids of the
+     *     languages it is translated into
      */
-    private function translatedLanguageIds(int $pageId, array $languageIds): array
+    private function pageLanguages(int $pageId, ServerRequestInterface $request): array
     {
-        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
-        $queryBuilder->getRestrictions()->add(new WorkspaceRestriction((int)$this->context->getPropertyFromAspect('workspace', 'id', 0)));
+        $workspaceId = (int)$this->context->getPropertyFromAspect('workspace', 'id', 0);
+        $key = $workspaceId . ':' . $pageId;
+        $pages = $this->pageLanguages[$request] ?? [];
+        if (isset($pages[$key])) {
+            return $pages[$key];
+        }
 
-        return array_map(intval(...), $queryBuilder
-            ->select('sys_language_uid')
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
+        $queryBuilder->getRestrictions()->add(new WorkspaceRestriction($workspaceId));
+        $rows = $queryBuilder
+            ->select('uid', 'sys_language_uid', 'l18n_cfg')
             ->from('pages')
-            ->where(
+            ->where($queryBuilder->expr()->or(
+                $queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($pageId, Connection::PARAM_INT)),
                 $queryBuilder->expr()->eq('l10n_parent', $queryBuilder->createNamedParameter($pageId, Connection::PARAM_INT)),
-                $queryBuilder->expr()->in('sys_language_uid', $queryBuilder->createNamedParameter($languageIds, Connection::PARAM_INT_ARRAY)),
-            )
+            ))
             ->executeQuery()
-            ->fetchFirstColumn());
+            ->fetchAllAssociative();
+
+        $l18nConfiguration = 0;
+        $translatedLanguageIds = [];
+        foreach ($rows as $row) {
+            if ((int)$row['uid'] === $pageId) {
+                $l18nConfiguration = (int)$row['l18n_cfg'];
+            } else {
+                $translatedLanguageIds[] = (int)$row['sys_language_uid'];
+            }
+        }
+        $pages[$key] = [$l18nConfiguration, $translatedLanguageIds];
+        $this->pageLanguages[$request] = $pages;
+
+        return $pages[$key];
     }
 }
