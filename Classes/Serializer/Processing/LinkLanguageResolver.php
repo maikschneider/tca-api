@@ -25,7 +25,7 @@ final readonly class LinkLanguageResolver
     /**
      * Per request, so a collection linking the same page reads it once.
      *
-     * @var \WeakMap<ServerRequestInterface, array<string, array{int, list<int>}>>
+     * @var \WeakMap<ServerRequestInterface, array<string, array{?int, list<int>}>>
      */
     private \WeakMap $pageLanguages;
 
@@ -51,10 +51,10 @@ final readonly class LinkLanguageResolver
 
     /**
      * Whether the page can be linked in the language, as the frontend decides:
-     * an untranslated page is served only if it is not set to hide if not
-     * translated, and the first fallback language that is the default language
-     * or has a translation of the page applies, unless that is the default
-     * language and the page is hidden in it.
+     * the page itself must be visible, an untranslated page is served only if
+     * it is not set to hide if not translated, and the first fallback language
+     * that is the default language or has a translation of the page applies,
+     * unless that is the default language and the page is hidden in it.
      */
     public function isPageAvailable(int $pageId, SiteLanguage $language, ServerRequestInterface $request): bool
     {
@@ -62,6 +62,9 @@ final readonly class LinkLanguageResolver
             return true;
         }
         [$l18nConfiguration, $translatedLanguageIds] = $this->pageLanguages($pageId, $request);
+        if ($l18nConfiguration === null) {
+            return false;
+        }
         if (\in_array($language->getLanguageId(), $translatedLanguageIds, true)) {
             return true;
         }
@@ -123,8 +126,9 @@ final readonly class LinkLanguageResolver
     }
 
     /**
-     * @return array{int, list<int>} The l18n_cfg of the page and the ids of the
-     *     languages it is translated into
+     * @return array{?int, list<int>} The l18n_cfg of the page, null if the page
+     *     itself is not available, and the ids of the languages it is
+     *     translated into
      */
     private function pageLanguages(int $pageId, ServerRequestInterface $request): array
     {
@@ -141,7 +145,7 @@ final readonly class LinkLanguageResolver
         $queryBuilder->setRestrictions(GeneralUtility::makeInstance(FrontendRestrictionContainer::class, $this->context));
         $queryBuilder->getRestrictions()->removeByType(FrontendGroupRestriction::class);
         $rows = $queryBuilder
-            ->select('uid', 'pid', 'sys_language_uid', 'l18n_cfg', 't3ver_oid', 't3ver_wsid', 't3ver_state')
+            ->select('*')
             ->from('pages')
             ->where($queryBuilder->expr()->or(
                 $queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($pageId, Connection::PARAM_INT)),
@@ -151,7 +155,7 @@ final readonly class LinkLanguageResolver
             ->fetchAllAssociative();
 
         $pageRepository = GeneralUtility::makeInstance(PageRepository::class, $this->context);
-        $l18nConfiguration = 0;
+        $l18nConfiguration = null;
         $translatedLanguageIds = [];
         foreach ($rows as $row) {
             $pageRepository->versionOL('pages', $row);
