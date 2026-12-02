@@ -159,6 +159,9 @@ final class TypoLinkLanguageTest extends ApiFunctionalTestCase
         yield 'hidden fallback translation with hidden pages shown' => [0, true, 4, 't3://page?uid=920', 'http://localhost/de-li/neuigkeiten'];
         yield 'fallback translation, live' => [0, false, 3, 't3://page?uid=922', 'http://localhost/de-at/stellen'];
         yield 'fallback translation deleted in the workspace' => [1, false, 3, 't3://page?uid=922', null];
+        yield 'fallback translation hidden in the workspace' => [1, false, 3, 't3://page?uid=925', null];
+        yield 'fallback translation hidden in the workspace with hidden pages shown' => [1, true, 3, 't3://page?uid=925', 'http://localhost/de-at/blog-de'];
+        yield 'fallback translation of a hidden page' => [0, false, 3, 't3://page?uid=928', null];
     }
 
     #[Test]
