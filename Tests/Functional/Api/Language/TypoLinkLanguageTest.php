@@ -11,6 +11,7 @@ use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Context\Context;
+use TYPO3\CMS\Core\Context\VisibilityAspect;
 use TYPO3\CMS\Core\Context\WorkspaceAspect;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Site\SiteFinder;
@@ -30,6 +31,8 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  *   Page 904 /internal (main),  no DE, hidden in the default language
  *   Page 905 /shop     (main),  DE /laden, hidden in the default language
  *   Page 907 /events   (main),  DE /veranstaltungen only in workspace 1
+ *   Page 920 /news     (main),  DE /neuigkeiten hidden
+ *   Page 922 /jobs     (main),  DE /stellen, deleted in workspace 1
  *   Page 911 /contact  (other), DE /kontakt
  */
 final class TypoLinkLanguageTest extends ApiFunctionalTestCase
@@ -149,21 +152,32 @@ final class TypoLinkLanguageTest extends ApiFunctionalTestCase
         self::assertSame($expected, $url);
     }
 
+    public static function previewProvider(): \Generator
+    {
+        yield 'draft fallback translation in its workspace' => [1, false, 4, 't3://page?uid=907', 'http://localhost/de-li/veranstaltungen'];
+        yield 'hidden fallback translation' => [0, false, 4, 't3://page?uid=920', null];
+        yield 'hidden fallback translation with hidden pages shown' => [0, true, 4, 't3://page?uid=920', 'http://localhost/de-li/neuigkeiten'];
+        yield 'fallback translation, live' => [0, false, 3, 't3://page?uid=922', 'http://localhost/de-at/stellen'];
+        yield 'fallback translation deleted in the workspace' => [1, false, 3, 't3://page?uid=922', null];
+    }
+
     #[Test]
-    public function workspacePreviewLinksViaTheDraftFallbackTranslation(): void
+    #[DataProvider('previewProvider')]
+    public function pageLinkFollowsThePreviewContext(int $workspaceId, bool $includeHiddenPages, int $languageId, string $link, ?string $expected): void
     {
         unset($GLOBALS['TYPO3_REQUEST']);
-        $this->get(Context::class)->setAspect('workspace', new WorkspaceAspect(1));
-        $language = $this->get(SiteFinder::class)->getSiteByIdentifier('main')->getLanguageById(4);
+        $this->get(Context::class)->setAspect('workspace', new WorkspaceAspect($workspaceId));
+        $this->get(Context::class)->setAspect('visibility', new VisibilityAspect($includeHiddenPages));
+        $language = $this->get(SiteFinder::class)->getSiteByIdentifier('main')->getLanguageById($languageId);
         $request  = (new ServerRequest('http://localhost/api/link-articles/7800'))->withAttribute('tca_api.language', $language);
 
         $url = $this->get(TypoLinkProcessor::class)->process(
-            't3://page?uid=907',
+            $link,
             new ColumnDefinition(groups: null),
             ['serializedRow' => [], 'rawRow' => [], 'request' => $request],
         );
 
-        self::assertSame('http://localhost/de-li/veranstaltungen', $url);
+        self::assertSame($expected, $url);
     }
 
     #[Test]

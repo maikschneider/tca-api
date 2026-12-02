@@ -8,10 +8,13 @@ use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
-use TYPO3\CMS\Core\Database\Query\Restriction\WorkspaceRestriction;
+use TYPO3\CMS\Core\Database\Query\Restriction\FrontendGroupRestriction;
+use TYPO3\CMS\Core\Database\Query\Restriction\FrontendRestrictionContainer;
+use TYPO3\CMS\Core\Domain\Repository\PageRepository;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
 use TYPO3\CMS\Core\Type\Bitmask\PageTranslationVisibility;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
  * Picks the language a generated page link uses: the request language, mapped
@@ -126,16 +129,19 @@ final readonly class LinkLanguageResolver
     private function pageLanguages(int $pageId, ServerRequestInterface $request): array
     {
         $workspaceId = (int)$this->context->getPropertyFromAspect('workspace', 'id', 0);
-        $key = $workspaceId . ':' . $pageId;
+        $includeHiddenPages = (int)$this->context->getPropertyFromAspect('visibility', 'includeHiddenPages', false);
+        $key = $workspaceId . ':' . $includeHiddenPages . ':' . $pageId;
         $pages = $this->pageLanguages[$request] ?? [];
         if (isset($pages[$key])) {
             return $pages[$key];
         }
 
+        // Same restrictions and overlays as PageRepository::getPageOverlay()
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
-        $queryBuilder->getRestrictions()->add(new WorkspaceRestriction($workspaceId));
+        $queryBuilder->setRestrictions(GeneralUtility::makeInstance(FrontendRestrictionContainer::class, $this->context));
+        $queryBuilder->getRestrictions()->removeByType(FrontendGroupRestriction::class);
         $rows = $queryBuilder
-            ->select('uid', 'sys_language_uid', 'l18n_cfg')
+            ->select('uid', 'pid', 'sys_language_uid', 'l18n_cfg', 't3ver_oid', 't3ver_wsid', 't3ver_state')
             ->from('pages')
             ->where($queryBuilder->expr()->or(
                 $queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($pageId, Connection::PARAM_INT)),
@@ -144,9 +150,14 @@ final readonly class LinkLanguageResolver
             ->executeQuery()
             ->fetchAllAssociative();
 
+        $pageRepository = GeneralUtility::makeInstance(PageRepository::class, $this->context);
         $l18nConfiguration = 0;
         $translatedLanguageIds = [];
         foreach ($rows as $row) {
+            $pageRepository->versionOL('pages', $row);
+            if (!\is_array($row)) {
+                continue;
+            }
             if ((int)$row['uid'] === $pageId) {
                 $l18nConfiguration = (int)$row['l18n_cfg'];
             } else {

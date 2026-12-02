@@ -1,14 +1,19 @@
 "pages"
-,"uid","pid","title","slug","doktype","is_siteroot","perms_everybody","sys_language_uid","l10n_parent","l18n_cfg","t3ver_wsid","t3ver_state"
-,900,1,"About","/about",1,0,1,0,0,0,0,0
-,901,1,"Über uns","/ueber-uns",1,0,1,1,900,0,0,0
-,902,1,"Imprint","/imprint",1,0,1,0,0,2,0,0
-,903,1,"Team","/team",1,0,1,0,0,0,0,0
-,904,1,"Internal","/internal",1,0,1,0,0,1,0,0
-,905,1,"Shop","/shop",1,0,1,0,0,1,0,0
-,906,1,"Laden","/laden",1,0,1,1,905,0,0,0
-,907,1,"Events","/events",1,0,1,0,0,0,0,0
-,908,1,"Veranstaltungen","/veranstaltungen",1,0,1,1,907,0,1,1
-,910,0,"Other","/",1,1,1,0,0,0,0,0
-,911,910,"Contact","/contact",1,0,1,0,0,0,0,0
-,912,910,"Kontakt","/kontakt",1,0,1,1,911,0,0,0
+,"uid","pid","title","slug","doktype","is_siteroot","perms_everybody","sys_language_uid","l10n_parent","l18n_cfg","t3ver_wsid","t3ver_state","t3ver_oid","hidden"
+,900,1,"About","/about",1,0,1,0,0,0,0,0,0,0
+,901,1,"Über uns","/ueber-uns",1,0,1,1,900,0,0,0,0,0
+,902,1,"Imprint","/imprint",1,0,1,0,0,2,0,0,0,0
+,903,1,"Team","/team",1,0,1,0,0,0,0,0,0,0
+,904,1,"Internal","/internal",1,0,1,0,0,1,0,0,0,0
+,905,1,"Shop","/shop",1,0,1,0,0,1,0,0,0,0
+,906,1,"Laden","/laden",1,0,1,1,905,0,0,0,0,0
+,907,1,"Events","/events",1,0,1,0,0,0,0,0,0,0
+,908,1,"Veranstaltungen","/veranstaltungen",1,0,1,1,907,0,1,1,0,0
+,910,0,"Other","/",1,1,1,0,0,0,0,0,0,0
+,911,910,"Contact","/contact",1,0,1,0,0,0,0,0,0,0
+,912,910,"Kontakt","/kontakt",1,0,1,1,911,0,0,0,0,0
+,920,1,"News","/news",1,0,1,0,0,0,0,0,0,0
+,921,1,"Neuigkeiten","/neuigkeiten",1,0,1,1,920,0,0,0,0,1
+,922,1,"Jobs","/jobs",1,0,1,0,0,0,0,0,0,0
+,923,1,"Stellen","/stellen",1,0,1,1,922,0,0,0,0,0
+,924,1,"Stellen","/stellen",1,0,1,1,922,0,1,2,923,0
