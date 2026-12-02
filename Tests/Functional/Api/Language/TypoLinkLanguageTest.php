@@ -10,6 +10,8 @@ use MaikSchneider\TcaApi\Serializer\Processing\TypoLinkProcessor;
 use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Core\Context\Context;
+use TYPO3\CMS\Core\Context\WorkspaceAspect;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
@@ -27,6 +29,7 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  *   Page 903 /team     (main),  no DE
  *   Page 904 /internal (main),  no DE, hidden in the default language
  *   Page 905 /shop     (main),  DE /laden, hidden in the default language
+ *   Page 907 /events   (main),  DE /veranstaltungen only in workspace 1
  *   Page 911 /contact  (other), DE /kontakt
  */
 final class TypoLinkLanguageTest extends ApiFunctionalTestCase
@@ -126,6 +129,7 @@ final class TypoLinkLanguageTest extends ApiFunctionalTestCase
         yield 'fallback to the default language of a page hidden in it' => [1, 't3://page?uid=904', null];
         yield 'fallback to a translation of a page hidden in the default language' => [2, 't3://page?uid=905', 'http://localhost/de-ch/laden'];
         yield 'disabled language on the target site is skipped' => [3, 't3://page?uid=911', 'http://other.localhost/de/kontakt'];
+        yield 'fallback translation that exists only in a workspace' => [4, 't3://page?uid=907', null];
     }
 
     #[Test]
@@ -143,6 +147,23 @@ final class TypoLinkLanguageTest extends ApiFunctionalTestCase
         );
 
         self::assertSame($expected, $url);
+    }
+
+    #[Test]
+    public function workspacePreviewLinksViaTheDraftFallbackTranslation(): void
+    {
+        unset($GLOBALS['TYPO3_REQUEST']);
+        $this->get(Context::class)->setAspect('workspace', new WorkspaceAspect(1));
+        $language = $this->get(SiteFinder::class)->getSiteByIdentifier('main')->getLanguageById(4);
+        $request  = (new ServerRequest('http://localhost/api/link-articles/7800'))->withAttribute('tca_api.language', $language);
+
+        $url = $this->get(TypoLinkProcessor::class)->process(
+            't3://page?uid=907',
+            new ColumnDefinition(groups: null),
+            ['serializedRow' => [], 'rawRow' => [], 'request' => $request],
+        );
+
+        self::assertSame('http://localhost/de-li/veranstaltungen', $url);
     }
 
     #[Test]

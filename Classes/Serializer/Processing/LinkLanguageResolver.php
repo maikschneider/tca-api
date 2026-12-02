@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\Serializer\Processing;
 
 use Psr\Http\Message\ServerRequestInterface;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Database\Query\Restriction\WorkspaceRestriction;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
 use TYPO3\CMS\Core\Type\Bitmask\PageTranslationVisibility;
@@ -17,8 +19,10 @@ use TYPO3\CMS\Core\Type\Bitmask\PageTranslationVisibility;
  */
 final readonly class LinkLanguageResolver
 {
-    public function __construct(private ConnectionPool $connectionPool)
-    {
+    public function __construct(
+        private ConnectionPool $connectionPool,
+        private Context $context,
+    ) {
     }
 
     /**
@@ -122,6 +126,7 @@ final readonly class LinkLanguageResolver
     private function translatedLanguageIds(int $pageId, array $languageIds): array
     {
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
+        $queryBuilder->getRestrictions()->add(new WorkspaceRestriction((int)$this->context->getPropertyFromAspect('workspace', 'id', 0)));
 
         return array_map(intval(...), $queryBuilder
             ->select('sys_language_uid')
