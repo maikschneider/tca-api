@@ -33,6 +33,9 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  *   Page 907 /events   (main),  DE /veranstaltungen only in workspace 1
  *   Page 920 /news     (main),  DE /neuigkeiten hidden
  *   Page 922 /jobs     (main),  DE /stellen, deleted in workspace 1
+ *   Page 925 /blog     (main),  DE /blog-de, hidden in workspace 1
+ *   Page 928 /archive  (main),  DE /archiv, hidden
+ *   Page 930 /press    (main),  DE /presse, hidden live, visible in workspace 1
  *   Page 911 /contact  (other), DE /kontakt
  */
 final class TypoLinkLanguageTest extends ApiFunctionalTestCase
@@ -162,6 +165,8 @@ final class TypoLinkLanguageTest extends ApiFunctionalTestCase
         yield 'fallback translation hidden in the workspace' => [1, false, 3, 't3://page?uid=925', null];
         yield 'fallback translation hidden in the workspace with hidden pages shown' => [1, true, 3, 't3://page?uid=925', 'http://localhost/de-at/blog-de'];
         yield 'fallback translation of a hidden page' => [0, false, 3, 't3://page?uid=928', null];
+        yield 'fallback translation of a page hidden live' => [0, false, 3, 't3://page?uid=930', null];
+        yield 'fallback translation of a page visible in the workspace' => [1, false, 3, 't3://page?uid=930', 'http://localhost/de-at/presse'];
     }
 
     #[Test]

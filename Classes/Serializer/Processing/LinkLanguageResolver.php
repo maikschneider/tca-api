@@ -8,8 +8,10 @@ use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\FrontendGroupRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\FrontendRestrictionContainer;
+use TYPO3\CMS\Core\Database\Query\Restriction\WorkspaceRestriction;
 use TYPO3\CMS\Core\Domain\Repository\PageRepository;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
@@ -140,10 +142,18 @@ final readonly class LinkLanguageResolver
             return $pages[$key];
         }
 
-        // Same restrictions and overlays as PageRepository::getPageOverlay()
+        // Same restrictions and overlays as PageRepository: in a workspace,
+        // versionOL() decides visibility from the workspace version
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
-        $queryBuilder->setRestrictions(GeneralUtility::makeInstance(FrontendRestrictionContainer::class, $this->context));
-        $queryBuilder->getRestrictions()->removeByType(FrontendGroupRestriction::class);
+        if ($workspaceId > 0) {
+            $queryBuilder->getRestrictions()
+                ->removeAll()
+                ->add(GeneralUtility::makeInstance(DeletedRestriction::class))
+                ->add(GeneralUtility::makeInstance(WorkspaceRestriction::class, $workspaceId));
+        } else {
+            $queryBuilder->setRestrictions(GeneralUtility::makeInstance(FrontendRestrictionContainer::class, $this->context));
+            $queryBuilder->getRestrictions()->removeByType(FrontendGroupRestriction::class);
+        }
         $rows = $queryBuilder
             ->select('*')
             ->from('pages')
