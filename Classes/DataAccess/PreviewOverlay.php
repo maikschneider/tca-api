@@ -87,18 +87,16 @@ final class PreviewOverlay
 
         $pageRepository = $inWorkspace ? GeneralUtility::makeInstance(PageRepository::class, $this->context) : null;
         $liveContext = $this->liveContext();
-        $mayRead = static fn (array $row): bool => $previewAspect === null || $previewAspect->mayRead($table, (int)($row['pid'] ?? 0));
         $result = [];
         foreach ($rows as $row) {
             $overlaid = $row;
-            if ($mayRead($row)) {
+            if ($this->mayPreview($table, $row)) {
                 $pageRepository?->versionOL($table, $overlaid);
                 if (!\is_array($overlaid)) {
                     continue;
                 }
             }
-            // A move pointer's overlay keeps the live page in _ORIG_pid: both pages must be readable.
-            if (!$mayRead($row) || !$mayRead($overlaid) || !$mayRead(['pid' => $overlaid['_ORIG_pid'] ?? $overlaid['pid']])) {
+            if (!$this->mayPreview($table, $row) || !$this->mayPreview($table, $overlaid)) {
                 if ((int)($row['t3ver_wsid'] ?? 0) === 0 && $this->recordAccessVoter->accessGranted($table, $row, $liveContext)) {
                     $result[] = $row;
                 }
@@ -111,6 +109,36 @@ final class PreviewOverlay
         }
 
         return $result;
+    }
+
+    /**
+     * Whether rows() decides per record which ones a preview may widen, so a query must
+     * not page them in SQL: page records carry their own permissions.
+     */
+    public function checksEveryRecord(string $table): bool
+    {
+        return $table === 'pages' && $this->previewAspect() !== null;
+    }
+
+    /**
+     * Whether the previewing user, if any, may read the record in the backend: a page by
+     * its own permissions, any other record by the page it is on. A move pointer's overlay
+     * keeps the live page in _ORIG_pid, and both pages must be readable.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function mayPreview(string $table, array $row): bool
+    {
+        $previewAspect = $this->previewAspect();
+        if ($previewAspect === null) {
+            return true;
+        }
+        if ($table === 'pages') {
+            return $previewAspect->mayRead($table, (int)($row['t3ver_oid'] ?? 0) > 0 ? (int)$row['t3ver_oid'] : (int)($row['uid'] ?? 0));
+        }
+
+        return $previewAspect->mayRead($table, (int)($row['pid'] ?? 0))
+            && $previewAspect->mayRead($table, (int)($row['_ORIG_pid'] ?? $row['pid'] ?? 0));
     }
 
     /**
@@ -226,7 +254,7 @@ final class PreviewOverlay
             $liveUid = (int)$row['t3ver_oid'] > 0 ? (int)$row['t3ver_oid'] : (int)$row['uid'];
             $live[(int)$row['uid']] = match (true) {
                 $workspace === 0 => (int)$row['uid'],
-                $workspace !== $this->workspaceId() || !$this->previewsVersion($table, (int)$row['pid'], $livePids[$liveUid] ?? (int)$row['pid']) => null,
+                $workspace !== $this->workspaceId() || !$this->mayPreview($table, ['uid' => $liveUid, 'pid' => $row['pid'], '_ORIG_pid' => $livePids[$liveUid] ?? $row['pid']]) => null,
                 default => $liveUid,
             };
         }
@@ -260,23 +288,13 @@ final class PreviewOverlay
         $versions = [];
         foreach ($rows as $row) {
             $liveUid = (int)$row['t3ver_oid'];
-            if ($this->previewsVersion($table, (int)$row['pid'], $livePids[$liveUid] ?? (int)$row['pid'])) {
+            // A version counts if the user may read the record on its live and its version page.
+            if ($this->mayPreview($table, ['uid' => $liveUid, 'pid' => $row['pid'], '_ORIG_pid' => $livePids[$liveUid] ?? $row['pid']])) {
                 $versions[$liveUid] = (int)$row['uid'];
             }
         }
 
         return $versions;
-    }
-
-    /**
-     * Whether a record's workspace state counts: in a preview the user must be able to
-     * read the record on its live page and on the page its version moves it to.
-     */
-    private function previewsVersion(string $table, int $pid, int $livePid): bool
-    {
-        $previewAspect = $this->previewAspect();
-
-        return $previewAspect === null || ($previewAspect->mayRead($table, $pid) && $previewAspect->mayRead($table, $livePid));
     }
 
     /**

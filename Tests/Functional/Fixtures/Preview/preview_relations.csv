@@ -1,9 +1,11 @@
 "pages"
-,"uid","pid","title","slug","doktype","perms_everybody"
-,343,1,"Locked","/locked",254,0
+,"uid","pid","title","slug","doktype","hidden","perms_everybody"
+,343,1,"Locked","/locked",254,0,0
+,344,1,"Hidden locked","/hidden-locked",1,1,0
+,345,1,"Hidden open","/hidden-open",1,1,1
 "be_groups"
 ,"uid","pid","title","tables_select","db_mountpoints"
-,343,0,"Child editors","tx_testpreview_item,tx_testpreview_child,tx_testpreview_tag","1"
+,343,0,"Child editors","tx_testpreview_item,tx_testpreview_child,tx_testpreview_tag,pages","1"
 ,344,0,"Tag editors","tx_testpreview_tag","1"
 "be_users"
 ,"uid","pid","username","password","admin","usergroup","workspace_id","disable","deleted"

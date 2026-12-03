@@ -465,6 +465,30 @@ final class PreviewTest extends ApiFunctionalTestCase
         self::assertSame([6], $items(103));
     }
 
+    /**
+     * Page records carry their own permissions: editor 344 may show page 1 but not the
+     * hidden page 344 below it, so the preview leaves that one hidden, also in counts.
+     */
+    public function testPreviewChecksThePermissionsOfEachPage(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_relations.csv');
+        $this->registerResource('preview-pages', [
+            'general' => ['table' => 'pages', 'resourceName' => 'preview-pages', 'resourceType' => 'PreviewPage', 'operations' => ['list', 'show'], 'storagePid' => 1, 'preview' => true],
+            'columns' => ['title' => ['groups' => ['list', 'show']]],
+            'order' => self::ITEMS['order'],
+        ]);
+        $headers = ['X-Test-Auth' => 'be:344', 'X-Test-Scopes' => 'preview-pages:read,preview-pages:preview', 'X-TCA-API-Preview' => '1'];
+
+        $admin = $this->decodeResponseBody($this->preview('/_api/preview-pages'));
+        $editor = $this->decodeResponseBody($this->request('/_api/preview-pages', $headers, 0, 0, ['itemsPerPage' => 1]));
+
+        self::assertContains(344, array_column($admin['hydra:member'], 'uid'));
+        self::assertContains(345, array_column($admin['hydra:member'], 'uid'));
+        self::assertSame($admin['hydra:totalItems'] - 1, $editor['hydra:totalItems']);
+        self::assertSame(404, $this->request('/_api/preview-pages/344', $headers)->getStatusCode());
+        self::assertSame(200, $this->request('/_api/preview-pages/345', $headers)->getStatusCode());
+    }
+
     public function testPreviewReverseMmFollowsTheWorkspace(): void
     {
         $live = $this->decodeResponseBody($this->executeApiRequest('/_api/preview-tags/101'));

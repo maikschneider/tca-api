@@ -58,7 +58,8 @@ Related records (embedded relations, inline children, file references and the
 records a relation-path filter walks through) follow the same backend read
 access, record by record: a record of a table the user may not read
 (``tables_select``), or on a page the user may not show, keeps its live state,
-also when its version would move it to such a page.
+also when its version would move it to such a page. Page records are checked
+by their own show permission.
 It appears only if it is visible live, with its live content and relations.
 
 What a preview returns
@@ -108,8 +109,9 @@ Limitations
     core's frontend queries do; a column changed only in the workspace doesn't
     match a filter on its new value. New records are filtered by their own
     values. Which records are related follows the workspace, see above.
-*   A collection preview in a workspace loads all matching records and pages
-    them after the overlay, with one query per record for its version.
+*   A collection preview in a workspace, and any preview of a ``pages``
+    resource, loads all matching records and pages them after the overlay,
+    with one query per record for its version.
     Relation-path filters in a preview collect the matching records in PHP,
     a few queries per relation hop.
 *   Polymorphic reverse relations (``MM_oppositeUsage``) show their live

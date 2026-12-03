@@ -117,6 +117,7 @@ final class DataRepository
     public function findById(string $table, int $uid, ApiDefinition $config, ?SiteLanguage $language = null, bool $ignoreEnableFields = false, bool $ignoreFrontendGroups = false): ?array
     {
         $inWorkspace = $this->previewOverlay->workspaceId() > 0;
+        $overlaid = $inWorkspace || $this->previewOverlay->checksEveryRecord($table);
         $qb = $this->queryBuilder($table);
         if ($ignoreEnableFields) {
             $qb->getRestrictions()->removeAll()->add(new DeletedRestriction());
@@ -142,7 +143,7 @@ final class DataRepository
             return null;
         }
 
-        if ($inWorkspace) {
+        if ($overlaid) {
             $row = $this->previewOverlay->rows($table, [$row], false)[0] ?? null;
             // A move pointer's uid is not the record's: the overlay returns the live uid.
             if ($row === null || (int)$row['uid'] !== $uid || !$this->isInScope($row, $config)) {
@@ -175,7 +176,7 @@ final class DataRepository
             $qb->addOrderBy($column, $direction);
         }
 
-        if ($inWorkspace) {
+        if ($inWorkspace || $this->previewOverlay->checksEveryRecord($table)) {
             // Versions drop records (deleted, moved away, translation deleted under strict
             // fallback), so the page is cut after both overlays. A moved record is selected
             // through its move pointer at its new place.
@@ -199,7 +200,7 @@ final class DataRepository
 
     public function count(string $table, array $constraints, ApiDefinition $config, ?SiteLanguage $language = null): int
     {
-        if ($this->previewOverlay->workspaceId() > 0) {
+        if ($this->previewOverlay->workspaceId() > 0 || $this->previewOverlay->checksEveryRecord($table)) {
             return \count($this->findCollection($table, $constraints, 0, 0, [], $config, $language));
         }
 
