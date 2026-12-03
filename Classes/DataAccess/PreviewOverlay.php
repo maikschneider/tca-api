@@ -97,7 +97,8 @@ final class PreviewOverlay
                     continue;
                 }
             }
-            if (!$mayRead($row) || !$mayRead($overlaid)) {
+            // A move pointer's overlay keeps the live page in _ORIG_pid: both pages must be readable.
+            if (!$mayRead($row) || !$mayRead($overlaid) || !$mayRead(['pid' => $overlaid['_ORIG_pid'] ?? $overlaid['pid']])) {
                 if ((int)($row['t3ver_wsid'] ?? 0) === 0 && $this->recordAccessVoter->accessGranted($table, $row, $liveContext)) {
                     $result[] = $row;
                 }

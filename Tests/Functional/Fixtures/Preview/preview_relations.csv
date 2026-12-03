@@ -19,6 +19,8 @@
 ,31,1,"Main tag set",101,30,30,1,0,0
 ,32,343,"Locked item",0,32,0,0,0,0
 ,33,343,"Locked item",0,32,32,1,0,0
+,34,343,"Moved out of a locked page",0,34,0,0,0,0
+,35,1,"Moved out of a locked page",0,34,34,1,4,0
 "tx_testpreview_tag"
 ,"uid","pid","title","hidden","t3ver_oid","t3ver_wsid","t3ver_state","deleted"
 ,105,343,"Hidden tag on a locked page",1,0,0,0,0

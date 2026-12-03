@@ -437,6 +437,10 @@ final class PreviewTest extends ApiFunctionalTestCase
         self::assertSame([1, 13], array_column($filtered['hydra:member'], 'uid'));
         self::assertSame([218], array_column($this->decodeResponseBody($this->preview('/_api/relation-items/30'))['children'], 'uid'));
         self::assertSame([6], array_column($this->decodeResponseBody($this->preview('/_api/relation-items', ['filters' => ['tags.items.title' => 'Locked item']]))['hydra:member'], 'uid'));
+
+        // Item 34 is moved from the locked page into the storage page.
+        self::assertNotContains(34, array_column($this->decodeResponseBody($this->request('/_api/relation-items', $headers))['hydra:member'], 'uid'));
+        self::assertContains(34, array_column($this->decodeResponseBody($this->preview('/_api/relation-items'))['hydra:member'], 'uid'));
     }
 
     /**
