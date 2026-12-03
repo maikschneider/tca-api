@@ -1,0 +1,426 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MaikSchneider\TcaApi\Tests\Functional\Api\Preview;
+
+use MaikSchneider\TcaApi\Filter\ExactFilter;
+use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\ResponseInterface;
+use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequest;
+use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequestContext;
+
+/**
+ * Preview reads (`X-TCA-API-Preview`) on resources with `general.preview`.
+ *
+ * Fixture (Preview/preview.csv), storage page 1, workspace 1:
+ * 1 live, 2 hidden, 3 scheduled, 4 expired, 5 for frontend group 1 only,
+ * 6 changed in the workspace (version 7), 8 deleted there (9), 10 new there,
+ * 11 moved from page 1 to 341 (pointer 12), 13 moved from 341 to page 1 (pointer 14),
+ * 15 new in workspace 2. Tags over MM (version 7 swaps tag 101 for the new tag 103),
+ * inline children of 1: 201 live, 202 hidden, 203 new, 204 deleted, 206 changed.
+ */
+final class PreviewTest extends ApiFunctionalTestCase
+{
+    protected array $coreExtensionsToLoad = ['workspaces'];
+
+    protected array $testExtensionsToLoad = [
+        'tca_api',
+        __DIR__ . '/../../Fixtures/Extensions/test_preview',
+        __DIR__ . '/../../Fixtures/Extensions/test_authenticator',
+    ];
+
+    private const ITEMS = [
+        'general' => [
+            'table'        => 'tx_testpreview_item',
+            'resourceName' => 'preview-items',
+            'resourceType' => 'PreviewItem',
+            'operations'   => ['list', 'show'],
+            'storagePid'   => 1,
+            'preview'      => true,
+        ],
+        'columns' => [
+            'title'    => ['groups' => ['list', 'show']],
+            'tags'     => ['groups' => ['list', 'show'], 'embed' => true],
+            'children' => ['groups' => ['list', 'show'], 'embed' => true],
+        ],
+        'order' => [
+            'allowed' => ['uid'],
+            'default' => ['uid' => 'asc'],
+        ],
+        'filters' => [
+            'tags.title' => ExactFilter::class,
+        ],
+    ];
+
+    private const TAGS = [
+        'general' => [
+            'table'        => 'tx_testpreview_tag',
+            'resourceName' => 'preview-tags',
+            'resourceType' => 'PreviewTag',
+            'operations'   => ['list', 'show'],
+            'storagePid'   => 1,
+            'preview'      => true,
+        ],
+        'columns' => [
+            'title' => ['groups' => ['list', 'show']],
+            'items' => ['groups' => ['show'], 'embed' => ['columns' => ['title']]],
+        ],
+    ];
+
+    private const CHILDREN = [
+        'general' => [
+            'table'        => 'tx_testpreview_child',
+            'resourceName' => 'preview-children',
+            'resourceType' => 'PreviewChild',
+            'operations'   => [],
+        ],
+        'columns' => [
+            'title' => ['groups' => ['list', 'show']],
+        ],
+    ];
+
+    private const EDITOR_KEY = ['X-Test-Auth' => 'be:340', 'X-Test-Scopes' => 'preview-items:read,preview-items:preview'];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/pages.csv');
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/be_users.csv');
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/sys_workspace.csv');
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview.csv');
+
+        $this->registerResource('preview-items', self::ITEMS);
+        $this->registerResource('preview-tags', self::TAGS);
+        $this->registerResource('preview-children', self::CHILDREN);
+    }
+
+    public function testLiveListContainsNoWorkspaceRows(): void
+    {
+        $body = $this->decodeResponseBody($this->executeApiRequest('/_api/preview-items'));
+
+        self::assertSame([1, 6, 8, 11], array_column($body['hydra:member'], 'uid'));
+        self::assertSame(4, $body['hydra:totalItems']);
+        self::assertSame('Changed', $body['hydra:member'][1]['title']);
+        self::assertArrayNotHasKey('previewState', $body['hydra:member'][0]);
+    }
+
+    public function testLiveRelationsContainNoWorkspaceRows(): void
+    {
+        $item = $this->decodeResponseBody($this->executeApiRequest('/_api/preview-items/1'));
+        $changed = $this->decodeResponseBody($this->executeApiRequest('/_api/preview-items/6'));
+
+        self::assertSame([101], array_column($item['tags'], 'uid'));
+        self::assertSame([201, 204, 206], array_column($item['children'], 'uid'));
+        self::assertSame('Changed child', $item['children'][2]['title']);
+        self::assertSame([101], array_column($changed['tags'], 'uid'));
+    }
+
+    public function testPreviewListShowsHiddenScheduledAndWorkspaceRecords(): void
+    {
+        $response = $this->preview('/_api/preview-items');
+        $body = $this->decodeResponseBody($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame([1, 2, 3, 4, 6, 10, 13], array_column($body['hydra:member'], 'uid'));
+        self::assertSame(7, $body['hydra:totalItems']);
+        self::assertSame('Changed in workspace', $body['hydra:member'][4]['title']);
+        self::assertSame('private, no-store', $response->getHeaderLine('Cache-Control'));
+    }
+
+    /**
+     * @return array<string, array{int, int, list<int>}>
+     */
+    public static function pages(): array
+    {
+        return [
+            'first page' => [1, 7, [1, 2, 3]],
+            'middle page' => [2, 7, [4, 6, 10]],
+            'last page' => [3, 7, [13]],
+        ];
+    }
+
+    #[DataProvider('pages')]
+    public function testPreviewPagesTheOverlaidResult(int $page, int $total, array $uids): void
+    {
+        $body = $this->decodeResponseBody($this->preview('/_api/preview-items', ['page' => $page, 'itemsPerPage' => 3]));
+
+        self::assertSame($uids, array_column($body['hydra:member'], 'uid'));
+        self::assertSame($total, $body['hydra:totalItems']);
+    }
+
+    /**
+     * @return array<string, array{int, array<string, mixed>}>
+     */
+    public static function previewStates(): array
+    {
+        return [
+            'live'      => [1, ['hidden' => false, 'starttime' => null, 'endtime' => null, 'versionState' => 'live']],
+            'hidden'    => [2, ['hidden' => true, 'starttime' => null, 'endtime' => null, 'versionState' => 'live']],
+            'scheduled' => [3, ['hidden' => false, 'starttime' => '2100-01-01T00:00:00+00:00', 'endtime' => null, 'versionState' => 'live']],
+            'expired'   => [4, ['hidden' => false, 'starttime' => null, 'endtime' => '2000-01-01T00:00:00+00:00', 'versionState' => 'live']],
+            'changed'   => [6, ['hidden' => false, 'starttime' => null, 'endtime' => null, 'versionState' => 'changed']],
+            'new'       => [10, ['hidden' => false, 'starttime' => null, 'endtime' => null, 'versionState' => 'new']],
+            'moved'     => [13, ['hidden' => false, 'starttime' => null, 'endtime' => null, 'versionState' => 'moved']],
+        ];
+    }
+
+    #[DataProvider('previewStates')]
+    public function testPreviewItemCarriesItsState(int $uid, array $state): void
+    {
+        $response = $this->preview('/_api/preview-items/' . $uid);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame($uid, $this->decodeResponseBody($response)['uid']);
+        self::assertEquals($state, $this->decodeResponseBody($response)['previewState']);
+    }
+
+    /**
+     * @return array<string, array{int}>
+     */
+    public static function recordsOutsideThePreview(): array
+    {
+        return [
+            'frontend group only' => [5],
+            'deleted in workspace' => [8],
+            'moved away' => [11],
+            'move pointer uid' => [14],
+            'version uid' => [7],
+            'other workspace' => [15],
+        ];
+    }
+
+    #[DataProvider('recordsOutsideThePreview')]
+    public function testPreviewItemNotInThePreviewIsNotFound(int $uid): void
+    {
+        self::assertSame(404, $this->preview('/_api/preview-items/' . $uid)->getStatusCode());
+    }
+
+    public function testRecordVisibleOnlyInPreview(): void
+    {
+        self::assertSame(404, $this->executeApiRequest('/_api/preview-items/10')->getStatusCode());
+        self::assertSame(404, $this->executeApiRequestAsBackendUser('/_api/preview-items/2', 2)->getStatusCode());
+        self::assertSame(404, $this->request('/_api/preview-items/10', ['X-TCA-API-Preview' => '0'], 2, 1)->getStatusCode());
+        self::assertSame(200, $this->preview('/_api/preview-items/10')->getStatusCode());
+        self::assertSame(200, $this->preview('/_api/preview-items/2')->getStatusCode());
+    }
+
+    /**
+     * Without the header a backend session in a workspace reads live, like everyone else.
+     */
+    public function testBackendSessionWithoutHeaderReadsLive(): void
+    {
+        $body = $this->decodeResponseBody($this->request('/_api/preview-items', [], 2, 1));
+
+        self::assertSame([1, 6, 8, 11], array_column($body['hydra:member'], 'uid'));
+        self::assertSame('Changed', $body['hydra:member'][1]['title']);
+    }
+
+    public function testPreviewRelationsFollowTheWorkspace(): void
+    {
+        $item = $this->decodeResponseBody($this->preview('/_api/preview-items/1'));
+        $changed = $this->decodeResponseBody($this->preview('/_api/preview-items/6'));
+
+        self::assertSame([101, 102], array_column($item['tags'], 'uid'));
+        self::assertArrayNotHasKey('previewState', $item['tags'][1]);
+        self::assertSame([201, 202, 203, 206], array_column($item['children'], 'uid'));
+        self::assertSame('Changed child in workspace', $item['children'][3]['title']);
+        self::assertSame([103], array_column($changed['tags'], 'uid'));
+    }
+
+    public function testPreviewReverseMmFollowsTheWorkspace(): void
+    {
+        $live = $this->decodeResponseBody($this->executeApiRequest('/_api/preview-tags/101'));
+        $preview = $this->decodeResponseBody($this->preview('/_api/preview-tags/101'));
+        $newTag = $this->decodeResponseBody($this->preview('/_api/preview-tags/103'));
+
+        self::assertSame([1, 6], array_column($live['items'], 'uid'));
+        self::assertSame([1], array_column($preview['items'], 'uid'));
+        self::assertSame([6], array_column($newTag['items'], 'uid'));
+        self::assertSame('Changed in workspace', $newTag['items'][0]['title']);
+    }
+
+    public function testRelationPathFilterFollowsThePreview(): void
+    {
+        $filter = ['filters' => ['tags.title' => 'Hidden tag']];
+
+        self::assertSame(0, $this->decodeResponseBody($this->executeApiRequest('/_api/preview-items', $filter))['hydra:totalItems']);
+        self::assertSame([1], array_column($this->decodeResponseBody($this->preview('/_api/preview-items', $filter))['hydra:member'], 'uid'));
+    }
+
+    public function testHeaderIsIgnoredOnAResourceWithoutPreview(): void
+    {
+        $this->registerResource('live-items', ['general' => ['preview' => false, 'resourceName' => 'live-items'] + self::ITEMS['general']] + self::ITEMS);
+
+        $withHeader = $this->preview('/_api/live-items');
+        $withoutHeader = $this->request('/_api/live-items', [], 2, 1);
+
+        self::assertSame(200, $withHeader->getStatusCode());
+        self::assertSame((string)$withoutHeader->getBody(), (string)$withHeader->getBody());
+        self::assertSame($withoutHeader->getHeaderLine('Cache-Control'), $withHeader->getHeaderLine('Cache-Control'));
+    }
+
+    public function testOpenApiDocumentsTheHeaderAndThePreviewState(): void
+    {
+        $this->registerResource('live-items', ['general' => ['preview' => false, 'resourceName' => 'live-items', 'resourceType' => 'LiveItem'] + self::ITEMS['general']] + self::ITEMS);
+
+        $spec = $this->decodeResponseBody($this->executeApiRequest('/_api/openapi.json'));
+        $headers = static fn (array $operation): array => array_column(array_filter($operation['parameters'], static fn (array $p): bool => $p['in'] === 'header'), 'name');
+
+        self::assertSame(['X-TCA-API-Preview'], $headers($spec['paths']['/_api/preview-items']['get']));
+        self::assertSame(['X-TCA-API-Preview'], $headers($spec['paths']['/_api/preview-items/{uid}']['get']));
+        self::assertSame([], $headers($spec['paths']['/_api/live-items']['get']));
+        self::assertSame(['$ref' => '#/components/schemas/PreviewState'], $spec['components']['schemas']['PreviewItemRead']['properties']['previewState']);
+        self::assertArrayNotHasKey('previewState', $spec['components']['schemas']['LiveItemRead']['properties']);
+        self::assertSame(['live', 'new', 'changed', 'moved'], $spec['components']['schemas']['PreviewState']['properties']['versionState']['enum']);
+    }
+
+    public function testEmptyPreviewList(): void
+    {
+        $this->registerResource('empty-items', ['general' => ['storagePid' => 342, 'resourceName' => 'empty-items'] + self::ITEMS['general']] + self::ITEMS);
+
+        $body = $this->decodeResponseBody($this->preview('/_api/empty-items'));
+
+        self::assertSame([], $body['hydra:member']);
+        self::assertSame(0, $body['hydra:totalItems']);
+    }
+
+    /**
+     * @return array<string, array{array<string, string>}>
+     */
+    public static function principalsWithoutPreview(): array
+    {
+        return [
+            'anonymous' => [[]],
+            'frontend user' => [['X-Test-Auth' => 'fe:1']],
+            'service key' => [['X-Test-Auth' => 'service:ci', 'X-Test-Scopes' => 'preview-items:read,preview-items:preview']],
+            'backend key without scopes' => [['X-Test-Auth' => 'be:342']],
+            'backend key with read only' => [['X-Test-Auth' => 'be:342', 'X-Test-Scopes' => 'preview-items:read']],
+            'backend key with all access' => [['X-Test-Auth' => 'be:342', 'X-Test-Scopes' => 'preview-items:*']],
+            'backend key with another resource' => [['X-Test-Auth' => 'be:342', 'X-Test-Scopes' => 'preview-items:read,preview-tags:preview']],
+            'editor without table access' => [['X-Test-Auth' => 'be:341', 'X-Test-Scopes' => 'preview-items:read,preview-items:preview']],
+            'editor without the storage page' => [['X-Test-Auth' => 'be:343', 'X-Test-Scopes' => 'preview-items:read,preview-items:preview']],
+        ];
+    }
+
+    #[DataProvider('principalsWithoutPreview')]
+    public function testPreviewWithoutPermittedPrincipalIsForbidden(array $headers): void
+    {
+        $response = $this->request('/_api/preview-items/2', $headers + ['X-TCA-API-Preview' => '1']);
+
+        self::assertSame(403, $response->getStatusCode());
+    }
+
+    /**
+     * A key bound to a backend user previews that user's workspace (be_users.workspace_id).
+     */
+    public function testBackendKeyWithPreviewScopePreviewsItsUsersWorkspace(): void
+    {
+        $body = $this->decodeResponseBody($this->request('/_api/preview-items', [
+            'X-Test-Auth' => 'be:342',
+            'X-Test-Scopes' => 'preview-items:read,*:preview',
+            'X-TCA-API-Preview' => 'true',
+        ]));
+
+        self::assertSame([1, 2, 3, 4, 6, 10, 13], array_column($body['hydra:member'], 'uid'));
+    }
+
+    /**
+     * The editor may read the table on page 1, but isn't a member of workspace 1:
+     * core falls back to live, so the preview shows hidden records only.
+     */
+    public function testEditorWithReadAccessPreviewsLiveWhenNotInTheWorkspace(): void
+    {
+        $body = $this->decodeResponseBody($this->request('/_api/preview-items', self::EDITOR_KEY + ['X-TCA-API-Preview' => '1']));
+
+        self::assertSame([1, 2, 3, 4, 6, 8, 11], array_column($body['hydra:member'], 'uid'));
+        self::assertSame('Changed', $body['hydra:member'][4]['title']);
+    }
+
+    public function testResourceWithoutStoragePidIsPreviewedByAdminsOnly(): void
+    {
+        $general = self::ITEMS['general'];
+        unset($general['storagePid']);
+        $this->registerResource('all-items', ['general' => ['resourceName' => 'all-items'] + $general] + self::ITEMS);
+
+        self::assertSame(403, $this->request('/_api/all-items', ['X-Test-Scopes' => 'all-items:read,all-items:preview'] + self::EDITOR_KEY + ['X-TCA-API-Preview' => '1'])->getStatusCode());
+        self::assertSame(200, $this->preview('/_api/all-items')->getStatusCode());
+    }
+
+    public function testPreviewNeitherReadsNorWritesTheResponseCache(): void
+    {
+        $this->registerCachedItems();
+
+        self::assertSame('MISS', $this->executeApiRequest('/_api/cached-items')->getHeaderLine('X-TCA-API-Cache'));
+        self::assertSame(1, $this->countCacheRows());
+
+        $preview = $this->preview('/_api/cached-items');
+        self::assertSame('', $preview->getHeaderLine('X-TCA-API-Cache'));
+        self::assertSame(7, $this->decodeResponseBody($preview)['hydra:totalItems']);
+        self::assertSame(1, $this->countCacheRows());
+
+        self::assertSame('HIT', $this->executeApiRequest('/_api/cached-items')->getHeaderLine('X-TCA-API-Cache'));
+    }
+
+    /**
+     * @return array<string, array{string, array<string, string>, int}>
+     */
+    public static function previewOutcomes(): array
+    {
+        return [
+            'found' => ['/_api/cached-items/2', ['X-Test-Auth' => 'be:342', 'X-Test-Scopes' => 'cached-items:read,cached-items:preview'], 200],
+            'not found' => ['/_api/cached-items/8', ['X-Test-Auth' => 'be:342', 'X-Test-Scopes' => 'cached-items:read,cached-items:preview'], 404],
+            'forbidden' => ['/_api/cached-items/1', [], 403],
+        ];
+    }
+
+    #[DataProvider('previewOutcomes')]
+    public function testNoPreviewOutcomeIsCached(string $path, array $headers, int $status): void
+    {
+        $this->registerCachedItems();
+
+        $response = $this->request($path, $headers + ['X-TCA-API-Preview' => '1']);
+
+        self::assertSame($status, $response->getStatusCode());
+        self::assertSame('', $response->getHeaderLine('X-TCA-API-Cache'));
+        self::assertSame(0, $this->countCacheRows());
+    }
+
+    private function registerCachedItems(): void
+    {
+        $this->registerResource('cached-items', [
+            'general' => ['resourceName' => 'cached-items'] + self::ITEMS['general'],
+            'cache' => ['enabled' => true, 'lifetime' => 3600],
+        ] + self::ITEMS);
+    }
+
+    private function countCacheRows(): int
+    {
+        return $this->getConnectionPool()->getConnectionForTable('cache_tca_api')->count('*', 'cache_tca_api', []);
+    }
+
+    private function preview(string $path, array $queryParams = []): ResponseInterface
+    {
+        return $this->request($path, ['X-TCA-API-Preview' => '1'], 2, 1, $queryParams);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private function request(string $path, array $headers = [], int $backendUserId = 0, int $workspaceId = 0, array $queryParams = []): ResponseInterface
+    {
+        $uri = 'http://localhost' . $path . ($queryParams !== [] ? '?' . http_build_query($queryParams) : '');
+        $request = new InternalRequest($uri);
+        foreach ($headers as $name => $value) {
+            $request = $request->withAddedHeader($name, $value);
+        }
+
+        $context = new InternalRequestContext();
+        if ($backendUserId > 0) {
+            $context = $context->withBackendUserId($backendUserId)->withWorkspaceId($workspaceId);
+        }
+
+        return $this->executeFrontendSubRequest($request, $context);
+    }
+}

@@ -31,6 +31,7 @@ final class FileReferenceWorkspaceTest extends ApiFunctionalTestCase
             'resourceName' => 'workspace-files',
             'resourceType' => 'WorkspaceFileArticle',
             'operations'   => ['list', 'show'],
+            'preview'      => true,
         ],
         'columns' => [
             'title'     => ['groups' => ['list', 'show']],
@@ -85,10 +86,19 @@ final class FileReferenceWorkspaceTest extends ApiFunctionalTestCase
         self::assertSame('Workspace Title', $member['downloads'][0]['metadata']['title']);
     }
 
-    private function executeApiRequestInWorkspace(string $path, int $workspaceId): ResponseInterface
+    public function testBackendUserInAWorkspaceReadsTheLiveReferenceWithoutPreview(): void
     {
+        $body = $this->decodeResponseBody($this->executeApiRequestInWorkspace('/_api/workspace-files/2500', 1, false));
+
+        self::assertSame('Live Title', $body['downloads'][0]['metadata']['title']);
+    }
+
+    private function executeApiRequestInWorkspace(string $path, int $workspaceId, bool $preview = true): ResponseInterface
+    {
+        $request = new InternalRequest('http://localhost' . $path);
+
         return $this->executeFrontendSubRequest(
-            new InternalRequest('http://localhost' . $path),
+            $preview ? $request->withAddedHeader('X-TCA-API-Preview', '1') : $request,
             (new InternalRequestContext())->withBackendUserId(2)->withWorkspaceId($workspaceId),
         );
     }

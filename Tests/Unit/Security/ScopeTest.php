@@ -18,6 +18,7 @@ final class ScopeTest extends TestCase
         yield 'all resources' => ['*:read', true];
         yield 'all operations' => ['articles:*', true];
         yield 'everything' => ['*:*', true];
+        yield 'preview' => ['articles:preview', true];
         yield 'unknown access' => ['articles:delete', false];
         yield 'no access part' => ['articles', false];
         yield 'uppercase' => ['NewsArticle-text:read', true];
@@ -60,6 +61,10 @@ final class ScopeTest extends TestCase
         yield 'all access from a wildcard grant' => [['*:*'], 'articles:*', true];
         yield 'all resources need a wildcard grant' => [['articles:read', 'colors:read'], '*:read', false];
         yield 'everything from read and write wildcards' => [['*:read', '*:write'], '*:*', true];
+        yield 'preview' => [['articles:preview'], 'articles:preview', true];
+        yield 'preview on every resource' => [['*:preview'], 'articles:preview', true];
+        yield 'preview not from an access wildcard' => [['articles:*', '*:*'], 'articles:preview', false];
+        yield 'preview grants no read' => [['articles:preview'], 'articles:read', false];
     }
 
     /**

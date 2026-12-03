@@ -8,7 +8,10 @@ use Doctrine\DBAL\ParameterType;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
 use TYPO3\CMS\Core\Database\Query\Restriction\EndTimeRestriction;
+use TYPO3\CMS\Core\Database\Query\Restriction\FrontendGroupRestriction;
+use TYPO3\CMS\Core\Database\Query\Restriction\FrontendRestrictionContainer;
 use TYPO3\CMS\Core\Database\Query\Restriction\StartTimeRestriction;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
  * Resolves a dotted relation path and builds the `{uid} IN (subquery)` set that maps a
@@ -106,7 +109,7 @@ final class RelationSubqueryBuilder
         string $paramPrefix,
         \Closure $applyLeaf,
     ): string {
-        $leafQb = $this->connectionPool->getQueryBuilderForTable($leafTable);
+        $leafQb = $this->queryBuilder($leafTable);
         $leafQb->select('leaf.uid')->from($leafTable, 'leaf');
         $applyLeaf($leafQb, 'leaf');
 
@@ -122,7 +125,7 @@ final class RelationSubqueryBuilder
     private function wrapHop(RelationHop $hop, string $innerSet, int $level): string
     {
         $srcAlias = 'src' . $level;
-        $sub      = $this->connectionPool->getQueryBuilderForTable($hop->sourceTable);
+        $sub      = $this->queryBuilder($hop->sourceTable);
         if ($level === 0) {
             // The holder rows are the outer query's own rows: their time window is the outer
             // query's business, which may lift it to look ahead at scheduled records.
@@ -176,6 +179,20 @@ final class RelationSubqueryBuilder
         $sub->where($sub->expr()->in($srcAlias . '.' . $hop->fkColumn, '(' . $innerSet . ')'));
 
         return $sub->getSQL();
+    }
+
+    /**
+     * Core's frontend restrictions for the request's context, so the related records
+     * follow the workspace and a preview's visibility like the records they filter.
+     * Frontend user groups stay unchecked here, as before.
+     */
+    private function queryBuilder(string $table): QueryBuilder
+    {
+        $qb = $this->connectionPool->getQueryBuilderForTable($table);
+        $qb->setRestrictions(GeneralUtility::makeInstance(FrontendRestrictionContainer::class));
+        $qb->getRestrictions()->removeByType(FrontendGroupRestriction::class);
+
+        return $qb;
     }
 
     /**

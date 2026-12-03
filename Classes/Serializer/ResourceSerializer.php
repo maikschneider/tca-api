@@ -7,11 +7,13 @@ namespace MaikSchneider\TcaApi\Serializer;
 use MaikSchneider\TcaApi\Cache\CacheTagCollector;
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
 use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
+use MaikSchneider\TcaApi\Dispatcher\RequestDispatcher;
 use MaikSchneider\TcaApi\Serializer\Processing\ColumnProcessorInterface;
 use MaikSchneider\TcaApi\Serializer\Processing\PreloadingProcessorInterface;
 use MaikSchneider\TcaApi\Serializer\Processing\ProcessorGuard;
 use MaikSchneider\TcaApi\Serializer\Processing\TypoLinkProcessor;
 use MaikSchneider\TcaApi\Tca\RelationCardinality;
+use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Schema\Field\FileFieldType;
 use TYPO3\CMS\Core\Schema\Field\FlexFormFieldType;
 use TYPO3\CMS\Core\Schema\Field\JsonFieldType;
@@ -19,6 +21,7 @@ use TYPO3\CMS\Core\Schema\Field\RelationalFieldTypeInterface;
 use TYPO3\CMS\Core\Schema\TcaSchema;
 use TYPO3\CMS\Core\Schema\TcaSchemaFactory;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Core\Versioning\VersionState;
 
 /**
  * Serializes a TCA domain record to a Hydra JSON-LD array.
@@ -40,6 +43,9 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  */
 final class ResourceSerializer
 {
+    /** Property a preview adds to each top-level record, see previewState(). */
+    public const PREVIEW_STATE = 'previewState';
+
     /** @var array<string, TcaSchema> Schemas cached per table to avoid repeated factory calls during collection serialization. */
     private array $schemaCache = [];
 
@@ -226,7 +232,41 @@ final class ResourceSerializer
             }
         }
 
+        $request = $preloaded['__request'] ?? null;
+        if ($remainingDepth < 0 && $request instanceof ServerRequestInterface && $request->getAttribute(RequestDispatcher::PREVIEW_ATTRIBUTE) === true) {
+            $result[self::PREVIEW_STATE] = $this->previewState($config->table, $row);
+        }
+
         return $result;
+    }
+
+    /**
+     * What a preview shows that the live output wouldn't: the enable fields core lifts
+     * for it and where the record's content comes from in the workspace.
+     *
+     * @return array{hidden: bool, starttime: string|null, endtime: string|null, versionState: string}
+     */
+    private function previewState(string $table, array $row): array
+    {
+        $enableColumns = $GLOBALS['TCA'][$table]['ctrl']['enablecolumns'] ?? [];
+        $time = function (string $key) use ($table, $row, $enableColumns): ?string {
+            $column = $enableColumns[$key] ?? null;
+            return \is_string($column)
+                ? $this->dateTimeValueFormatter->format($row[$column] ?? null, $GLOBALS['TCA'][$table]['columns'][$column]['config']['dbType'] ?? null)
+                : null;
+        };
+        $hiddenColumn = $enableColumns['disabled'] ?? null;
+
+        return [
+            'hidden'       => \is_string($hiddenColumn) && (bool)($row[$hiddenColumn] ?? false),
+            'starttime'    => $time('starttime'),
+            'endtime'      => $time('endtime'),
+            'versionState' => (int)($row['t3ver_wsid'] ?? 0) === 0 ? 'live' : match (VersionState::tryFrom((int)($row['t3ver_state'] ?? 0))) {
+                VersionState::NEW_PLACEHOLDER => 'new',
+                VersionState::MOVE_POINTER => 'moved',
+                default => 'changed',
+            },
+        ];
     }
 
     public function serializeCollection(

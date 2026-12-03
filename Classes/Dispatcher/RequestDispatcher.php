@@ -20,6 +20,7 @@ use MaikSchneider\TcaApi\Registry\HandlerRegistry;
 use MaikSchneider\TcaApi\Security\AccessController;
 use MaikSchneider\TcaApi\Security\Authentication\AuthenticatorChain;
 use MaikSchneider\TcaApi\Security\Authentication\Principal;
+use MaikSchneider\TcaApi\Security\PreviewAuthorizer;
 use MaikSchneider\TcaApi\Serializer\HydraResponseBuilder;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -27,6 +28,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use TYPO3\CMS\Core\Context\Context;
+use TYPO3\CMS\Core\Context\VisibilityAspect;
+use TYPO3\CMS\Core\Context\WorkspaceAspect;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
 use TYPO3\CMS\Core\Site\Entity\SiteSettings;
@@ -40,6 +43,12 @@ final class RequestDispatcher
     private const RESOURCE_DOCS = 'docs.jsonld';
     private const RESOURCE_OPENAPI = 'openapi.json';
     private const RESOURCE_SWAGGER_UI = 'swagger-ui';
+
+    /** Request header asking for a preview of a resource with general.preview; its value must be "1" or "true". */
+    public const PREVIEW_HEADER = 'X-TCA-API-Preview';
+
+    /** Request attribute the handlers see: true while the request previews. */
+    public const PREVIEW_ATTRIBUTE = 'tca_api.preview';
 
     public function __construct(
         private readonly ResponseFactoryInterface $responseFactory,
@@ -55,6 +64,8 @@ final class RequestDispatcher
         private readonly HydraApiDocumentationBuilder $hydraApiDocumentationBuilder,
         private readonly CacheTagCollector $cacheTagCollector,
         private readonly FrontendInterface $cache,
+        private readonly Context $context,
+        private readonly PreviewAuthorizer $previewAuthorizer,
     ) {
     }
 
@@ -121,6 +132,21 @@ final class RequestDispatcher
             return $this->notFound();
         }
 
+        // Records are read live unless the request previews; a backend session's
+        // workspace alone must not reach the output or the response cache.
+        $aspects = ['workspace' => $this->context->getAspect('workspace'), 'visibility' => $this->context->getAspect('visibility')];
+        $this->context->setAspect('workspace', new WorkspaceAspect(0));
+        try {
+            return $this->dispatchResource($request, $ctx, $config, $method, $siteSettings);
+        } finally {
+            foreach ($aspects as $name => $aspect) {
+                $this->context->setAspect($name, $aspect);
+            }
+        }
+    }
+
+    private function dispatchResource(ServerRequestInterface $request, RequestContext $ctx, ApiDefinition $config, string $method, SiteSettings $siteSettings): ResponseInterface
+    {
         $operation = $this->resolveOperation($method, $ctx->uid, $config);
         if ($operation === null) {
             return $this->methodNotAllowed();
@@ -144,6 +170,29 @@ final class RequestDispatcher
             return $accessError;
         }
 
+        $preview = \in_array($operation, ['list', 'show'], true) && $config->preview && $this->isPreviewRequested($request);
+        if ($preview) {
+            try {
+                $workspaceId = $this->previewAuthorizer->workspaceFor($request, $config);
+            } catch (StoragePidResolutionException $e) {
+                return $this->internalError($e, $siteSettings);
+            }
+            if ($workspaceId === null) {
+                return $this->forbidden('preview', $siteSettings);
+            }
+            $this->context->setAspect('visibility', new VisibilityAspect(includeHiddenPages: true, includeHiddenContent: true, includeScheduledRecords: true));
+            $this->context->setAspect('workspace', new WorkspaceAspect($workspaceId));
+            $request = $request->withAttribute(self::PREVIEW_ATTRIBUTE, true);
+        }
+
+        $response = $this->executeOperation($request, $ctx, $config, $method, $operation, $existingRecord, $siteSettings, $preview);
+
+        // Preview responses carry unpublished records: no shared cache may keep them.
+        return $preview ? $response->withHeader('Cache-Control', 'private, no-store') : $response;
+    }
+
+    private function executeOperation(ServerRequestInterface $request, RequestContext $ctx, ApiDefinition $config, string $method, string $operation, array $existingRecord, SiteSettings $siteSettings, bool $preview): ResponseInterface
+    {
         $beforeOperationEvent = new BeforeOperationEvent($operation, $request, $config);
         $this->eventDispatcher->dispatch($beforeOperationEvent);
 
@@ -157,8 +206,9 @@ final class RequestDispatcher
             ->withAttribute('tca_api.allowed_resources', $ctx->servedResourceNames($this->apiRegistry->getAll()));
 
         // ── Cache: check for hit on cacheable read operations ────────────
+        // A preview neither reads nor writes the cache, whatever its status.
         $cacheKey = null;
-        if ($ctx->isCacheEnabled($config) && \in_array($operation, ['list', 'show'], true)) {
+        if (!$preview && $ctx->isCacheEnabled($config) && \in_array($operation, ['list', 'show'], true)) {
             try {
                 $cacheKey = $this->buildCacheKey($operation, $config, $request);
             } catch (StoragePidResolutionException $e) {
@@ -232,6 +282,11 @@ final class RequestDispatcher
         }
 
         return $response;
+    }
+
+    private function isPreviewRequested(ServerRequestInterface $request): bool
+    {
+        return \in_array(strtolower(trim($request->getHeaderLine(self::PREVIEW_HEADER))), ['1', 'true'], true);
     }
 
     private function resolveOperation(string $method, ?int $uid, ApiDefinition $config): ?string
