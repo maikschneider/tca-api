@@ -179,14 +179,15 @@ final class DataRepository
         }
 
         if ($inWorkspace) {
-            // Versions drop records (deleted, moved away), so the page is cut after the
-            // overlay. A moved record is selected through its move pointer at its new place.
-            $rows = array_values(array_filter(
+            // Versions drop records (deleted, moved away, translation deleted under strict
+            // fallback), so the page is cut after both overlays. A moved record is selected
+            // through its move pointer at its new place.
+            $rows = $this->applyLanguageOverlay(array_values(array_filter(
                 $this->overlayWorkspace($table, $qb->executeQuery()->fetchAllAssociative(), true),
                 fn (array $row): bool => $this->isInScope($row, $config),
-            ));
+            )), $config, $language);
 
-            return $this->applyLanguageOverlay(\array_slice($rows, $offset, $limit > 0 ? $limit : null), $config, $language);
+            return \array_slice($rows, $offset, $limit > 0 ? $limit : null);
         }
 
         if ($limit > 0) {

@@ -13,7 +13,8 @@ use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequestCon
  * Translations in a preview: German (fallback to the default language) on top of
  * the Preview/preview.csv records. Translation 20 of record 1 is changed in
  * workspace 1 (version 21), record 6 gets a new translation there (22), and
- * record 8, deleted in the workspace, keeps a live translation (23).
+ * record 8, deleted in the workspace, keeps a live translation (23). French
+ * (strict) translates records 1 and 6; the one of record 1 is deleted in workspace 1.
  */
 final class PreviewLanguageTest extends ApiFunctionalTestCase
 {
@@ -75,6 +76,21 @@ final class PreviewLanguageTest extends ApiFunctionalTestCase
         self::assertSame('Changed DE new in workspace', $titles[6]);
         self::assertArrayNotHasKey(8, $titles);
         self::assertSame('New in workspace', $titles[10]);
+    }
+
+    /**
+     * French uses strict fallback: the translation of record 1 is deleted in the
+     * workspace, so record 1 leaves the result before the page is cut.
+     */
+    public function testPreviewPaginatesAfterTheStrictLanguageOverlay(): void
+    {
+        $live = $this->decodeResponseBody($this->request('/fr/api/preview-items?itemsPerPage=1', false));
+        $preview = $this->decodeResponseBody($this->request('/fr/api/preview-items?itemsPerPage=1', true));
+
+        self::assertSame([1], array_column($live['hydra:member'], 'uid'));
+        self::assertSame(2, $live['hydra:totalItems']);
+        self::assertSame([6], array_column($preview['hydra:member'], 'uid'));
+        self::assertSame(1, $preview['hydra:totalItems']);
     }
 
     private function request(string $path, bool $preview): ResponseInterface
