@@ -54,6 +54,12 @@ and keys without scopes don't preview, see :ref:`scopes`.
 Anyone else who sends the header gets ``403``. The header is ignored on
 resources without ``general.preview`` and on other operations.
 
+Related records (embedded relations, inline children, file references and the
+records a relation-path filter walks through) follow the same backend read
+access, record by record: a record of a table the user may not read
+(``tables_select``), or on a page the user may not show, keeps its live state.
+It appears only if it is visible live, with its live content and relations.
+
 What a preview returns
 ======================
 
@@ -64,8 +70,11 @@ What a preview returns
 *   Records, translations, inline children, MM relations and file references
     are overlaid with their workspace versions. New records appear, deleted
     ones don't, and moved records appear at their new storage page; a version
-    that changes the record type counts with its new type. Counts
-    and pagination follow the overlaid result.
+    that changes the record type counts with its new type. A version that
+    hands an inline child to another parent, adds or removes an MM link or
+    changes a foreign key moves the relation with it, in embeddings and in
+    relation-path filters alike. Counts and pagination follow the overlaid
+    result.
 *   Each record of the response (not embedded ones) carries ``previewState``,
     documented in OpenAPI as the optional ``PreviewState`` schema:
 
@@ -97,8 +106,13 @@ Limitations
 *   Filters and ``order`` compare the stored values of the live records, as
     core's frontend queries do; a column changed only in the workspace doesn't
     match a filter on its new value. New records are filtered by their own
-    values.
+    values. Which records are related follows the workspace, see above.
 *   A collection preview in a workspace loads all matching records and pages
     them after the overlay, with one query per record for its version.
+    Relation-path filters in a preview collect the matching records in PHP,
+    a few queries per relation hop.
 *   Polymorphic reverse relations (``MM_oppositeUsage``) show their live
     state.
+*   Page links are generated as core's preview generates them: a link to a
+    hidden page is available in a preview, whatever the user's page
+    permissions.

@@ -29,6 +29,10 @@ return [
             'label' => 'Parent',
             'config' => ['type' => 'passthrough'],
         ],
+        'role' => [
+            'label' => 'Role',
+            'config' => ['type' => 'passthrough'],
+        ],
     ],
     'types' => [
         '0' => ['showitem' => 'title, hidden'],

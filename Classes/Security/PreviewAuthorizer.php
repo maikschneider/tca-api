@@ -9,10 +9,6 @@ use MaikSchneider\TcaApi\Configuration\StoragePidResolver;
 use MaikSchneider\TcaApi\Security\Authentication\Principal;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
-use TYPO3\CMS\Core\Database\Connection;
-use TYPO3\CMS\Core\Database\ConnectionPool;
-use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
-use TYPO3\CMS\Core\Type\Bitmask\Permission;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
@@ -25,18 +21,15 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  * only admins may preview it. A credential (e.g. an API key bound to a backend
  * user) additionally needs the `{resource}:preview` scope; a credential without
  * scopes is unrestricted for reads and writes, but not for preview.
+ *
+ * Related records follow the same backend read access, see PreviewAspect.
  */
 final class PreviewAuthorizer
 {
-    public function __construct(
-        private readonly ConnectionPool $connectionPool,
-    ) {
-    }
-
     /**
-     * @return int|null the workspace to preview, null when the principal may not preview
+     * @return PreviewAspect|null the aspect to preview with, null when the principal may not preview
      */
-    public function workspaceFor(ServerRequestInterface $request, ApiDefinition $config): ?int
+    public function authorize(ServerRequestInterface $request, ApiDefinition $config): ?PreviewAspect
     {
         $principal = Principal::fromRequest($request);
         if ($principal->isCredential() && !Scope::grants($principal->scopes ?? [], $config->resourceName . ':' . Scope::PREVIEW)) {
@@ -44,11 +37,13 @@ final class PreviewAuthorizer
         }
 
         $user = $this->backendUser($principal);
-        if ($user === null || !$this->mayRead($user, $config)) {
+        if ($user === null) {
             return null;
         }
 
-        return (int)$user->workspace;
+        $aspect = new PreviewAspect($user);
+
+        return $this->mayRead($aspect, $user, $config) ? $aspect : null;
     }
 
     /**
@@ -74,40 +69,22 @@ final class PreviewAuthorizer
         return $user;
     }
 
-    private function mayRead(BackendUserAuthentication $user, ApiDefinition $config): bool
+    private function mayRead(PreviewAspect $aspect, BackendUserAuthentication $user, ApiDefinition $config): bool
     {
         if ($user->isAdmin()) {
             return true;
         }
-        if (!$user->check('tables_select', $config->table)) {
-            return false;
-        }
 
         $pids = StoragePidResolver::readPids($config);
-        if ($pids === null || $pids === []) {
+        if ($pids === null || $pids === [] || !$aspect->mayRead($config->table)) {
             return false;
         }
         foreach ($pids as $pid) {
-            $page = $this->page($pid);
-            if ($page === null || !$user->doesUserHaveAccess($page, Permission::PAGE_SHOW)) {
+            if (!$aspect->mayRead($config->table, $pid)) {
                 return false;
             }
         }
 
         return true;
-    }
-
-    /** @return array<string, mixed>|null */
-    private function page(int $uid): ?array
-    {
-        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
-        $queryBuilder->getRestrictions()->removeAll()->add(GeneralUtility::makeInstance(DeletedRestriction::class));
-        $page = $queryBuilder->select('*')
-            ->from('pages')
-            ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, Connection::PARAM_INT)))
-            ->executeQuery()
-            ->fetchAssociative();
-
-        return $page !== false ? $page : null;
     }
 }

@@ -20,6 +20,7 @@ use MaikSchneider\TcaApi\Registry\HandlerRegistry;
 use MaikSchneider\TcaApi\Security\AccessController;
 use MaikSchneider\TcaApi\Security\Authentication\AuthenticatorChain;
 use MaikSchneider\TcaApi\Security\Authentication\Principal;
+use MaikSchneider\TcaApi\Security\PreviewAspect;
 use MaikSchneider\TcaApi\Security\PreviewAuthorizer;
 use MaikSchneider\TcaApi\Serializer\HydraResponseBuilder;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -134,7 +135,11 @@ final class RequestDispatcher
 
         // Records are read live unless the request previews; a backend session's
         // workspace alone must not reach the output or the response cache.
-        $aspects = ['workspace' => $this->context->getAspect('workspace'), 'visibility' => $this->context->getAspect('visibility')];
+        $aspects = [
+            'workspace' => $this->context->getAspect('workspace'),
+            'visibility' => $this->context->getAspect('visibility'),
+            PreviewAspect::NAME => $this->context->hasAspect(PreviewAspect::NAME) ? $this->context->getAspect(PreviewAspect::NAME) : new PreviewAspect(),
+        ];
         $this->context->setAspect('workspace', new WorkspaceAspect(0));
         try {
             return $this->dispatchResource($request, $ctx, $config, $method, $siteSettings);
@@ -184,16 +189,17 @@ final class RequestDispatcher
     private function executePreview(ServerRequestInterface $request, RequestContext $ctx, ApiDefinition $config, string $method, string $operation, array $existingRecord, SiteSettings $siteSettings): ResponseInterface
     {
         try {
-            $workspaceId = $this->previewAuthorizer->workspaceFor($request, $config);
+            $previewAspect = $this->previewAuthorizer->authorize($request, $config);
         } catch (StoragePidResolutionException $e) {
             return $this->internalError($e, $siteSettings);
         }
-        if ($workspaceId === null) {
+        if ($previewAspect === null) {
             return $this->forbidden('preview', $siteSettings);
         }
 
         $this->context->setAspect('visibility', new VisibilityAspect(includeHiddenPages: true, includeHiddenContent: true, includeScheduledRecords: true));
-        $this->context->setAspect('workspace', new WorkspaceAspect($workspaceId));
+        $this->context->setAspect('workspace', new WorkspaceAspect($previewAspect->workspaceId()));
+        $this->context->setAspect(PreviewAspect::NAME, $previewAspect);
 
         return $this->executeOperation($request->withAttribute(self::PREVIEW_ATTRIBUTE, true), $ctx, $config, $method, $operation, $existingRecord, $siteSettings, true);
     }

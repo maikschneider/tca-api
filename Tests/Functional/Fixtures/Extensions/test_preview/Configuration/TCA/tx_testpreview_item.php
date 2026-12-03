@@ -94,9 +94,29 @@ return [
                 'foreign_sortby' => 'sorting',
             ],
         ],
+        'featured' => [
+            'label' => 'Featured children',
+            'config' => [
+                'type' => 'inline',
+                'foreign_table' => 'tx_testpreview_child',
+                'foreign_field' => 'parent_id',
+                'foreign_match_fields' => ['role' => 'featured'],
+                'foreign_sortby' => 'sorting',
+            ],
+        ],
+        'main_tag' => [
+            'label' => 'Main tag',
+            'config' => [
+                'type' => 'select',
+                'renderType' => 'selectSingle',
+                'items' => [['label' => '', 'value' => 0]],
+                'foreign_table' => 'tx_testpreview_tag',
+                'default' => 0,
+            ],
+        ],
     ],
     'types' => [
-        '0' => ['showitem' => 'item_type, title, tags, children, hidden, starttime, endtime, fe_group'],
+        '0' => ['showitem' => 'item_type, title, tags, main_tag, children, featured, hidden, starttime, endtime, fe_group'],
         'special' => ['showitem' => 'item_type, title, hidden'],
     ],
 ];

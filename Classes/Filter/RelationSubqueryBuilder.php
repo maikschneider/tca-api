@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\Filter;
 
 use Doctrine\DBAL\ParameterType;
+use MaikSchneider\TcaApi\DataAccess\PreviewOverlay;
+use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
 use TYPO3\CMS\Core\Database\Query\Restriction\EndTimeRestriction;
@@ -36,6 +38,7 @@ final class RelationSubqueryBuilder
     public function __construct(
         private readonly ConnectionPool $connectionPool,
         private readonly RelationResolver $resolver,
+        private readonly PreviewOverlay $previewOverlay,
     ) {
     }
 
@@ -109,6 +112,10 @@ final class RelationSubqueryBuilder
         string $paramPrefix,
         \Closure $applyLeaf,
     ): string {
+        if ($this->previewOverlay->isPreview()) {
+            return $this->buildPreviewUidSet($outerQb, $hops, $leafTable, $paramPrefix, $applyLeaf);
+        }
+
         $leafQb = $this->queryBuilder($leafTable);
         $leafQb->select('leaf.uid')->from($leafTable, 'leaf');
         $applyLeaf($leafQb, 'leaf');
@@ -179,6 +186,161 @@ final class RelationSubqueryBuilder
         $sub->where($sub->expr()->in($srcAlias . '.' . $hop->fkColumn, '(' . $innerSet . ')'));
 
         return $sub->getSQL();
+    }
+
+    /**
+     * In a preview the holder uids are collected in PHP, reading each relation as the
+     * embeddings read it: workspace versions change relations by uid (MM links stored
+     * against a version, a child handed to another parent), which SQL on the live rows
+     * can't follow, and records the previewing user may not read keep their live state.
+     * The leaf condition compares the values of the live or new records.
+     *
+     * @param list<RelationHop>                     $hops
+     * @param \Closure(QueryBuilder, string): void  $applyLeaf
+     */
+    private function buildPreviewUidSet(
+        QueryBuilder $outerQb,
+        array $hops,
+        string $leafTable,
+        string $paramPrefix,
+        \Closure $applyLeaf,
+    ): string {
+        $leafQb = $this->previewQueryBuilder($leafTable);
+        $leafQb->select('leaf.*')->from($leafTable, 'leaf');
+        $applyLeaf($leafQb, 'leaf');
+        $uids = $this->previewUids($leafTable, $leafQb->executeQuery()->fetchAllAssociative());
+
+        for ($i = \count($hops) - 1; $i >= 0; $i--) {
+            $uids = $this->previewSourceUids($hops[$i], $uids);
+            // The holder rows are the outer query's own rows, deeper ones must be visible.
+            if ($i > 0) {
+                $uids = $this->previewUids($hops[$i]->sourceTable, $this->previewRowsByUid($hops[$i]->sourceTable, $uids));
+            }
+        }
+
+        $holderTable = $hops[0]->sourceTable;
+        $set = $this->connectionPool->getQueryBuilderForTable($holderTable);
+        $set->getRestrictions()->removeAll();
+        $set->select('holder.uid')
+            ->from($holderTable, 'holder')
+            ->where($set->expr()->in('holder.uid', $set->createNamedParameter($uids, Connection::PARAM_INT_ARRAY)));
+
+        return $this->rebindParameters($set, $outerQb, $paramPrefix);
+    }
+
+    /**
+     * Live uids of the source records whose relation, as the preview reads it, includes
+     * one of the target records $uids.
+     *
+     * @param list<int> $uids
+     * @return list<int>
+     */
+    private function previewSourceUids(RelationHop $hop, array $uids): array
+    {
+        if ($uids === []) {
+            return [];
+        }
+
+        if ($hop->kind === RelationHop::KIND_MM) {
+            // Candidates hold a link to a target or its version; mmLinks() decides.
+            $targetKeys = [...$uids, ...array_values($this->previewOverlay->workspaceVersionUids($hop->targetTable, $uids))];
+            $mm = $this->connectionPool->getQueryBuilderForTable((string)$hop->mmTable);
+            $mm->getRestrictions()->removeAll();
+            $mm->select((string)$hop->mmSourceKey)
+                ->from((string)$hop->mmTable)
+                ->where($mm->expr()->in((string)$hop->mmTargetKey, $mm->createNamedParameter($targetKeys, Connection::PARAM_INT_ARRAY)));
+            foreach ($hop->mmMatch as $col => $val) {
+                $mm->andWhere($mm->expr()->eq($col, $mm->createNamedParameter($val)));
+            }
+            $candidates = array_values(array_filter($this->previewOverlay->liveUids(
+                $hop->sourceTable,
+                array_map(intval(...), $mm->executeQuery()->fetchFirstColumn()),
+            )));
+
+            $links = $this->previewOverlay->mmLinks($hop->targetTable, $candidates, (string)$hop->mmTable, (string)$hop->mmSourceKey, (string)$hop->mmTargetKey, $hop->mmMatch, $hop->sourceTable);
+
+            return array_values(array_unique(array_column(
+                array_filter($links, static fn (array $link): bool => \in_array($link[1], $uids, true)),
+                0,
+            )));
+        }
+
+        if ($hop->kind === RelationHop::KIND_INLINE) {
+            // The children, overlaid, name their parent.
+            $parents = [];
+            foreach ($this->previewOverlay->rows($hop->targetTable, $this->previewRowsByUid($hop->targetTable, $uids), false) as $child) {
+                $matches = $hop->foreignTableField === null || (string)($child[$hop->foreignTableField] ?? '') === $hop->sourceTable;
+                foreach ($hop->foreignMatchFields as $col => $val) {
+                    $matches = $matches && (string)($child[$col] ?? '') === (string)$val;
+                }
+                if ($matches) {
+                    $parents[] = (int)$child[(string)$hop->foreignField];
+                }
+            }
+
+            return array_values(array_unique($parents));
+        }
+
+        // FK: the overlaid source row points into the set; its version may point elsewhere.
+        $fkColumn = (string)$hop->fkColumn;
+        $pointsIntoSet = static fn (QueryBuilder $qb) => $qb->andWhere($qb->expr()->in($fkColumn, $qb->createNamedParameter($uids, Connection::PARAM_INT_ARRAY)));
+        $sources = $this->previewQueryBuilder($hop->sourceTable);
+        $sources->select('uid')->from($hop->sourceTable);
+        $pointsIntoSet($sources);
+        $candidates = [
+            ...array_map(intval(...), $sources->executeQuery()->fetchFirstColumn()),
+            ...$this->previewOverlay->versionedLiveUids($hop->sourceTable, $pointsIntoSet),
+        ];
+
+        $rows = array_filter(
+            $this->previewOverlay->rows($hop->sourceTable, $this->previewRowsByUid($hop->sourceTable, array_values(array_unique($candidates))), false),
+            static fn (array $row): bool => \in_array((int)$row[$fkColumn], $uids, true),
+        );
+
+        return array_values(array_unique(array_map(static fn (array $row): int => (int)$row['uid'], $rows)));
+    }
+
+    /**
+     * The raw rows with these uids, as a preview selects them.
+     *
+     * @param list<int> $uids
+     * @return list<array<string, mixed>>
+     */
+    private function previewRowsByUid(string $table, array $uids): array
+    {
+        if ($uids === []) {
+            return [];
+        }
+
+        $qb = $this->previewQueryBuilder($table);
+
+        return $qb->select('*')
+            ->from($table)
+            ->where($qb->expr()->in('uid', $qb->createNamedParameter($uids, Connection::PARAM_INT_ARRAY)))
+            ->executeQuery()
+            ->fetchAllAssociative();
+    }
+
+    /**
+     * Live uids of the records the preview shows among the raw rows.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return list<int>
+     */
+    private function previewUids(string $table, array $rows): array
+    {
+        return array_values(array_unique(array_map(
+            static fn (array $row): int => (int)$row['uid'],
+            $this->previewOverlay->rows($table, $rows, false),
+        )));
+    }
+
+    private function previewQueryBuilder(string $table): QueryBuilder
+    {
+        $qb = $this->connectionPool->getQueryBuilderForTable($table);
+        $qb->setRestrictions($this->previewOverlay->restrictions($table));
+
+        return $qb;
     }
 
     /**

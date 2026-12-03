@@ -83,6 +83,24 @@ final class PreviewTest extends ApiFunctionalTestCase
 
     private const EDITOR_KEY = ['X-Test-Auth' => 'be:340', 'X-Test-Scopes' => 'preview-items:read,preview-items:preview'];
 
+    /** Items with every relation kind and a relation-path filter on each (fixture Preview/preview_relations.csv). */
+    private const RELATION_ITEMS = [
+        'general' => ['resourceName' => 'relation-items', 'resourceType' => 'RelationItem'] + self::ITEMS['general'],
+        'columns' => [
+            'title'    => ['groups' => ['list', 'show']],
+            'children' => ['groups' => ['list', 'show'], 'embed' => true],
+            'featured' => ['groups' => ['list', 'show'], 'embed' => true],
+        ],
+        'order' => self::ITEMS['order'],
+        'filters' => [
+            'tags.title'     => ExactFilter::class,
+            'children.title' => ExactFilter::class,
+            'featured.title' => ExactFilter::class,
+            'main_tag.title' => ExactFilter::class,
+            'tags.items.title' => ExactFilter::class,
+        ],
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -228,6 +246,155 @@ final class PreviewTest extends ApiFunctionalTestCase
         self::assertSame([201, 202, 203, 206], array_column($item['children'], 'uid'));
         self::assertSame('Changed child in workspace', $item['children'][3]['title']);
         self::assertSame([103], array_column($changed['tags'], 'uid'));
+    }
+
+    /**
+     * Versions 209 and 211 hand a child to the other item, version 213 makes a child
+     * featured (foreign_match_fields) and 215 takes it back: the destination finds them.
+     */
+    public function testPreviewChildrenFollowTheParentOfTheirVersion(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_relations.csv');
+        $this->registerResource('relation-items', self::RELATION_ITEMS);
+        $children = fn (ResponseInterface $response, string $column = 'children'): array => array_column($this->decodeResponseBody($response)[$column], 'uid');
+
+        self::assertSame([201, 204, 206, 210, 212, 214, 217], $children($this->executeApiRequest('/_api/relation-items/1')));
+        self::assertSame([208], $children($this->executeApiRequest('/_api/relation-items/6')));
+        self::assertSame([214], $children($this->executeApiRequest('/_api/relation-items/1'), 'featured'));
+
+        self::assertSame([201, 202, 203, 206, 208, 212, 214, 216, 217], $children($this->preview('/_api/relation-items/1')));
+        self::assertSame([210], $children($this->preview('/_api/relation-items/6')));
+        self::assertSame([212], $children($this->preview('/_api/relation-items/1'), 'featured'));
+    }
+
+    /**
+     * @return array<string, array{string, string, list<int>, list<int>}>
+     */
+    public static function relationPathFilters(): array
+    {
+        return [
+            'mm link added in the workspace' => ['tags.title', 'New tag', [], [6]],
+            'mm link removed in the workspace' => ['tags.title', 'Visible tag', [1, 6], [1]],
+            'child handed to another parent' => ['children.title', 'Moves to item 6', [1], [6]],
+            'child made featured' => ['featured.title', 'Becomes featured', [], [1]],
+            'child no longer featured' => ['featured.title', 'Stops being featured', [1], []],
+            'foreign key changed' => ['main_tag.title', 'Visible tag', [28], [30]],
+            'foreign key to a hidden record' => ['main_tag.title', 'Hidden tag', [], [28]],
+        ];
+    }
+
+    /**
+     * A relation-path filter matches the relations the preview embeds.
+     *
+     * @param list<int> $live
+     * @param list<int> $preview
+     */
+    #[DataProvider('relationPathFilters')]
+    public function testRelationPathFilterFollowsTheWorkspaceRelations(string $path, string $value, array $live, array $preview): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_relations.csv');
+        $this->registerResource('relation-items', self::RELATION_ITEMS);
+        $query = ['filters' => [$path => $value]];
+
+        $liveBody = $this->decodeResponseBody($this->executeApiRequest('/_api/relation-items', $query));
+        $previewBody = $this->decodeResponseBody($this->preview('/_api/relation-items', $query));
+
+        self::assertSame($live, array_column($liveBody['hydra:member'], 'uid'));
+        self::assertSame($preview, array_column($previewBody['hydra:member'], 'uid'));
+        self::assertSame(\count($preview), $previewBody['hydra:totalItems']);
+    }
+
+    /**
+     * Editor 340 may read items only: tags and children stay live, also in filters.
+     */
+    public function testPreviewReadsTablesTheEditorMayNotReadAsLive(): void
+    {
+        $headers = self::EDITOR_KEY + ['X-TCA-API-Preview' => '1'];
+
+        $item = $this->decodeResponseBody($this->request('/_api/preview-items/1', $headers));
+        $filtered = $this->decodeResponseBody($this->request('/_api/preview-items', $headers, 0, 0, ['filters' => ['tags.title' => 'Hidden tag']]));
+
+        self::assertSame([201, 204, 206], array_column($item['children'], 'uid'));
+        self::assertSame([101], array_column($item['tags'], 'uid'));
+        self::assertSame(0, $filtered['hydra:totalItems']);
+    }
+
+    /**
+     * Editor 345 previews workspace 1 but may read items only: the children keep their
+     * live parent and content.
+     */
+    public function testWorkspacePreviewReadsTablesTheEditorMayNotReadAsLive(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_relations.csv');
+        $this->getConnectionPool()->getConnectionForTable('sys_workspace')->update('sys_workspace', ['members' => 'be_users_345'], ['uid' => 1]);
+        $headers = ['X-Test-Auth' => 'be:345', 'X-Test-Scopes' => 'preview-items:read,preview-items:preview', 'X-TCA-API-Preview' => '1'];
+
+        $changed = $this->decodeResponseBody($this->request('/_api/preview-items/6', $headers));
+        $item = $this->decodeResponseBody($this->request('/_api/preview-items/1', $headers));
+
+        self::assertSame('Changed in workspace', $changed['title']);
+        self::assertSame([208], array_column($changed['children'], 'uid'));
+        self::assertSame([201, 204, 206, 210, 212, 214, 217], array_column($item['children'], 'uid'));
+        self::assertSame('Changed child', $item['children'][2]['title']);
+    }
+
+    /**
+     * Editor 344 may read children and tags, but not on the locked page 343: hidden
+     * records there stay hidden, visible ones stay, in embeddings and filters. Tags are
+     * read from both pages here.
+     */
+    public function testPreviewReadsPagesTheEditorMayNotReadAsLive(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_relations.csv');
+        $this->registerResource('relation-items', self::RELATION_ITEMS);
+        $this->registerResource('preview-tags', ['general' => ['readStoragePids' => [1, 343]] + self::TAGS['general']] + self::TAGS);
+        $headers = [
+            'X-Test-Auth' => 'be:344',
+            'X-Test-Scopes' => 'relation-items:read,relation-items:preview,preview-items:read,preview-items:preview',
+            'X-TCA-API-Preview' => '1',
+        ];
+
+        $item = $this->decodeResponseBody($this->request('/_api/relation-items/1', $headers));
+        $tagged = $this->decodeResponseBody($this->request('/_api/preview-items/1', $headers));
+        $hidden = ['filters' => ['children.title' => 'Hidden on a locked page']];
+
+        self::assertSame([201, 202, 204, 206, 210, 212, 214, 217], array_column($item['children'], 'uid'));
+        self::assertSame([101, 102, 106], array_column($tagged['tags'], 'uid'));
+        self::assertSame(0, $this->decodeResponseBody($this->request('/_api/relation-items', $headers, 0, 0, $hidden))['hydra:totalItems']);
+        self::assertSame(1, $this->decodeResponseBody($this->preview('/_api/relation-items', $hidden))['hydra:totalItems']);
+    }
+
+    /**
+     * Editor 346 previews workspace 1 but may read tags only: the items of a tag keep
+     * their live links, and a link only a version holds doesn't count.
+     */
+    public function testWorkspacePreviewKeepsLiveLinksOfRecordsTheEditorMayNotRead(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_relations.csv');
+        $this->getConnectionPool()->getConnectionForTable('sys_workspace')->update('sys_workspace', ['members' => 'be_users_346'], ['uid' => 1]);
+        $headers = ['X-Test-Auth' => 'be:346', 'X-Test-Scopes' => 'preview-tags:read,preview-tags:preview', 'X-TCA-API-Preview' => '1'];
+
+        $visible = $this->decodeResponseBody($this->request('/_api/preview-tags/101', $headers));
+        $new = $this->decodeResponseBody($this->request('/_api/preview-tags/103', $headers));
+
+        self::assertSame([1, 6], array_column($visible['items'], 'uid'));
+        self::assertSame('Changed', $visible['items'][1]['title']);
+        self::assertSame([], $new['items']);
+    }
+
+    /**
+     * Records between the hops of a path follow the preview too: tag 102 is hidden and
+     * read live for editor 340, so item 30 linked only to it doesn't match.
+     */
+    public function testRelationPathFilterChecksTheRecordsBetweenItsHops(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_relations.csv');
+        $this->registerResource('relation-items', self::RELATION_ITEMS);
+        $headers = ['X-Test-Auth' => 'be:340', 'X-Test-Scopes' => 'relation-items:read,relation-items:preview', 'X-TCA-API-Preview' => '1'];
+
+        $body = $this->decodeResponseBody($this->request('/_api/relation-items', $headers, 0, 0, ['filters' => ['tags.items.title' => 'Live']]));
+
+        self::assertSame([1, 6], array_column($body['hydra:member'], 'uid'));
     }
 
     public function testPreviewReverseMmFollowsTheWorkspace(): void

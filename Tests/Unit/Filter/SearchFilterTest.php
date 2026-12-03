@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MaikSchneider\TcaApi\Tests\Unit\Filter;
 
+use MaikSchneider\TcaApi\DataAccess\PreviewOverlay;
 use MaikSchneider\TcaApi\Filter\FilterContext;
 use MaikSchneider\TcaApi\Filter\FilterDefinition;
 use MaikSchneider\TcaApi\Filter\RelationResolver;
@@ -11,10 +12,12 @@ use MaikSchneider\TcaApi\Filter\RelationSubqueryBuilder;
 use MaikSchneider\TcaApi\Filter\SearchFilter;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Expression\CompositeExpression;
 use TYPO3\CMS\Core\Database\Query\Expression\ExpressionBuilder;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
+use TYPO3\CMS\Core\Domain\Access\RecordAccessVoter;
 
 final class SearchFilterTest extends TestCase
 {
@@ -42,6 +45,7 @@ final class SearchFilterTest extends TestCase
         $this->subqueryBuilder = new RelationSubqueryBuilder(
             $this->createMock(ConnectionPool::class),
             new RelationResolver(),
+            new PreviewOverlay(new Context(), $this->createMock(ConnectionPool::class), $this->createMock(RecordAccessVoter::class)),
         );
 
         $this->tcaBackup = $GLOBALS['TCA'] ?? [];
