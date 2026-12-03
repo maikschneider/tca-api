@@ -158,12 +158,16 @@ final class DataRepository
 
     public function findCollection(string $table, array $constraints, int $limit, int $offset, array $order, ApiDefinition $config, ?SiteLanguage $language = null): array
     {
+        $inWorkspace = $this->workspaceId() > 0;
         $qb = $this->queryBuilder($table);
         $qb->select('t.*')
             ->from($table, 't');
 
         $this->applyPidConstraint($qb, $config, 't');
-        $this->applyRecordTypeConstraint($qb, $config, 't');
+        // A version may change the record type: the overlaid row decides, see below.
+        if (!$inWorkspace) {
+            $this->applyRecordTypeConstraint($qb, $config, 't');
+        }
         $this->applyLanguageConstraint($qb, $config, $language, 't');
 
         foreach ($constraints as [$filterClass, $context]) {
@@ -174,10 +178,13 @@ final class DataRepository
             $qb->addOrderBy($column, $direction);
         }
 
-        if ($this->workspaceId() > 0) {
+        if ($inWorkspace) {
             // Versions drop records (deleted, moved away), so the page is cut after the
             // overlay. A moved record is selected through its move pointer at its new place.
-            $rows = $this->overlayWorkspace($table, $qb->executeQuery()->fetchAllAssociative(), true);
+            $rows = array_values(array_filter(
+                $this->overlayWorkspace($table, $qb->executeQuery()->fetchAllAssociative(), true),
+                fn (array $row): bool => $this->isInScope($row, $config),
+            ));
 
             return $this->applyLanguageOverlay(\array_slice($rows, $offset, $limit > 0 ? $limit : null), $config, $language);
         }
@@ -510,12 +517,16 @@ final class DataRepository
      * deleted, workspace (live unless the request previews), hidden and the time
      * window (lifted by the visibility aspect of a preview) and the frontend user
      * groups (enablecolumns fe_group), so records restricted to groups reach only
-     * their members, as in the frontend.
+     * their members, as in the frontend. In a workspace the groups of a versioned
+     * table are checked on the version by overlayWorkspace(), as PageRepository does.
      */
     private function queryBuilder(string $table): QueryBuilder
     {
         $qb = $this->connectionPool->getQueryBuilderForTable($table);
         $qb->setRestrictions(GeneralUtility::makeInstance(FrontendRestrictionContainer::class, $this->context));
+        if ($this->workspaceId() > 0 && $this->isWorkspaceAware($table)) {
+            $qb->getRestrictions()->removeByType(FrontendGroupRestriction::class);
+        }
 
         return $qb;
     }

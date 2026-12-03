@@ -13,6 +13,7 @@ return [
         'languageField' => 'sys_language_uid',
         'transOrigPointerField' => 'l10n_parent',
         'versioningWS' => true,
+        'type' => 'item_type',
         'enablecolumns' => [
             'disabled' => 'hidden',
             'starttime' => 'starttime',
@@ -63,6 +64,17 @@ return [
             'label' => 'Title',
             'config' => ['type' => 'input'],
         ],
+        'item_type' => [
+            'label' => 'Type',
+            'config' => [
+                'type' => 'select',
+                'renderType' => 'selectSingle',
+                'items' => [
+                    ['label' => 'Default', 'value' => '0'],
+                    ['label' => 'Special', 'value' => 'special'],
+                ],
+            ],
+        ],
         'tags' => [
             'label' => 'Tags',
             'config' => [
@@ -83,6 +95,7 @@ return [
         ],
     ],
     'types' => [
-        '0' => ['showitem' => 'title, tags, children, hidden, starttime, endtime, fe_group'],
+        '0' => ['showitem' => 'item_type, title, tags, children, hidden, starttime, endtime, fe_group'],
+        'special' => ['showitem' => 'item_type, title, hidden'],
     ],
 ];

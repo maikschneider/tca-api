@@ -1,0 +1,10 @@
+"tx_testpreview_item"
+,"uid","pid","title","item_type","fe_group","sorting","t3ver_oid","t3ver_wsid","t3ver_state","deleted"
+,16,1,"Becomes special","0","",16,0,0,0,0
+,17,1,"Becomes special","special","",16,16,1,0,0
+,18,1,"Stops being special","special","",18,0,0,0,0
+,19,1,"Stops being special","0","",18,18,1,0,0
+,24,1,"Opened to everyone","0","1",24,0,0,0,0
+,25,1,"Opened to everyone","0","",24,24,1,0,0
+,26,1,"Restricted to members","0","",26,0,0,0,0
+,27,1,"Restricted to members","0","1",26,26,1,0,0

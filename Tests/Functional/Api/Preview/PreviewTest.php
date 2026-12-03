@@ -250,6 +250,42 @@ final class PreviewTest extends ApiFunctionalTestCase
         self::assertSame([1], array_column($this->decodeResponseBody($this->preview('/_api/preview-items', $filter))['hydra:member'], 'uid'));
     }
 
+    public function testPreviewScopesRecordTypesByTheVersion(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_versions.csv');
+        $this->registerResource('special-items', [
+            'general' => ['resourceName' => 'special-items', 'recordTypes' => ['special']] + self::ITEMS['general'],
+            'columns' => ['title' => ['groups' => ['list', 'show']]],
+        ]);
+
+        $live = $this->decodeResponseBody($this->executeApiRequest('/_api/special-items'));
+        $preview = $this->decodeResponseBody($this->preview('/_api/special-items'));
+
+        self::assertSame([18], array_column($live['hydra:member'], 'uid'));
+        self::assertSame([16], array_column($preview['hydra:member'], 'uid'));
+        self::assertSame(1, $preview['hydra:totalItems']);
+        self::assertSame(404, $this->preview('/_api/special-items/18')->getStatusCode());
+    }
+
+    /**
+     * As in PageRepository, the frontend groups of the version decide, not those of the live record.
+     */
+    public function testPreviewChecksFrontendGroupsOnTheVersion(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_versions.csv');
+
+        $live = array_column($this->decodeResponseBody($this->executeApiRequest('/_api/preview-items'))['hydra:member'], 'uid');
+        $preview = array_column($this->decodeResponseBody($this->preview('/_api/preview-items'))['hydra:member'], 'uid');
+
+        self::assertContains(26, $live);
+        self::assertNotContains(24, $live);
+        self::assertContains(24, $preview);
+        self::assertNotContains(26, $preview);
+        self::assertNotContains(5, $preview);
+        self::assertSame(200, $this->preview('/_api/preview-items/24')->getStatusCode());
+        self::assertSame(404, $this->preview('/_api/preview-items/26')->getStatusCode());
+    }
+
     public function testHeaderIsIgnoredOnAResourceWithoutPreview(): void
     {
         $this->registerResource('live-items', ['general' => ['preview' => false, 'resourceName' => 'live-items'] + self::ITEMS['general']] + self::ITEMS);
@@ -370,29 +406,33 @@ final class PreviewTest extends ApiFunctionalTestCase
      */
     public static function previewOutcomes(): array
     {
+        $key = ['X-Test-Auth' => 'be:342', 'X-Test-Scopes' => 'cached-items:read,cached-items:preview'];
+
         return [
-            'found' => ['/_api/cached-items/2', ['X-Test-Auth' => 'be:342', 'X-Test-Scopes' => 'cached-items:read,cached-items:preview'], 200],
-            'not found' => ['/_api/cached-items/8', ['X-Test-Auth' => 'be:342', 'X-Test-Scopes' => 'cached-items:read,cached-items:preview'], 404],
+            'found' => ['/_api/cached-items/2', $key, 200],
+            'not found' => ['/_api/cached-items/8', $key, 404],
             'forbidden' => ['/_api/cached-items/1', [], 403],
+            'storage pid error' => ['/_api/cached-items/1', ['X-Test-Auth' => 'be:340', 'X-Test-Scopes' => 'cached-items:read,cached-items:preview'], 500],
         ];
     }
 
     #[DataProvider('previewOutcomes')]
     public function testNoPreviewOutcomeIsCached(string $path, array $headers, int $status): void
     {
-        $this->registerCachedItems();
+        $this->registerCachedItems($status === 500 ? '{$missing.storagePid}' : 1);
 
         $response = $this->request($path, $headers + ['X-TCA-API-Preview' => '1']);
 
         self::assertSame($status, $response->getStatusCode());
         self::assertSame('', $response->getHeaderLine('X-TCA-API-Cache'));
+        self::assertSame('private, no-store', $response->getHeaderLine('Cache-Control'));
         self::assertSame(0, $this->countCacheRows());
     }
 
-    private function registerCachedItems(): void
+    private function registerCachedItems(int|string $storagePid = 1): void
     {
         $this->registerResource('cached-items', [
-            'general' => ['resourceName' => 'cached-items'] + self::ITEMS['general'],
+            'general' => ['resourceName' => 'cached-items', 'storagePid' => $storagePid] + self::ITEMS['general'],
             'cache' => ['enabled' => true, 'lifetime' => 3600],
         ] + self::ITEMS);
     }

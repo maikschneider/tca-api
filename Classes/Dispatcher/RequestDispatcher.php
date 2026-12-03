@@ -170,25 +170,32 @@ final class RequestDispatcher
             return $accessError;
         }
 
-        $preview = \in_array($operation, ['list', 'show'], true) && $config->preview && $this->isPreviewRequested($request);
-        if ($preview) {
-            try {
-                $workspaceId = $this->previewAuthorizer->workspaceFor($request, $config);
-            } catch (StoragePidResolutionException $e) {
-                return $this->internalError($e, $siteSettings);
-            }
-            if ($workspaceId === null) {
-                return $this->forbidden('preview', $siteSettings);
-            }
-            $this->context->setAspect('visibility', new VisibilityAspect(includeHiddenPages: true, includeHiddenContent: true, includeScheduledRecords: true));
-            $this->context->setAspect('workspace', new WorkspaceAspect($workspaceId));
-            $request = $request->withAttribute(self::PREVIEW_ATTRIBUTE, true);
+        $previewRequested = \in_array($operation, ['list', 'show'], true) && $config->preview && $this->isPreviewRequested($request);
+        if (!$previewRequested) {
+            return $this->executeOperation($request, $ctx, $config, $method, $operation, $existingRecord, $siteSettings, false);
         }
 
-        $response = $this->executeOperation($request, $ctx, $config, $method, $operation, $existingRecord, $siteSettings, $preview);
+        // Preview responses carry unpublished records, and their errors (403, 500) must not
+        // stand in for the live response either: no shared cache may keep them.
+        return $this->executePreview($request, $ctx, $config, $method, $operation, $existingRecord, $siteSettings)
+            ->withHeader('Cache-Control', 'private, no-store');
+    }
 
-        // Preview responses carry unpublished records: no shared cache may keep them.
-        return $preview ? $response->withHeader('Cache-Control', 'private, no-store') : $response;
+    private function executePreview(ServerRequestInterface $request, RequestContext $ctx, ApiDefinition $config, string $method, string $operation, array $existingRecord, SiteSettings $siteSettings): ResponseInterface
+    {
+        try {
+            $workspaceId = $this->previewAuthorizer->workspaceFor($request, $config);
+        } catch (StoragePidResolutionException $e) {
+            return $this->internalError($e, $siteSettings);
+        }
+        if ($workspaceId === null) {
+            return $this->forbidden('preview', $siteSettings);
+        }
+
+        $this->context->setAspect('visibility', new VisibilityAspect(includeHiddenPages: true, includeHiddenContent: true, includeScheduledRecords: true));
+        $this->context->setAspect('workspace', new WorkspaceAspect($workspaceId));
+
+        return $this->executeOperation($request->withAttribute(self::PREVIEW_ATTRIBUTE, true), $ctx, $config, $method, $operation, $existingRecord, $siteSettings, true);
     }
 
     private function executeOperation(ServerRequestInterface $request, RequestContext $ctx, ApiDefinition $config, string $method, string $operation, array $existingRecord, SiteSettings $siteSettings, bool $preview): ResponseInterface

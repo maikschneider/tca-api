@@ -58,10 +58,12 @@ What a preview returns
 
 *   ``list`` and ``show`` include hidden records and records outside their
     ``starttime``/``endtime`` window. Records restricted to frontend user
-    groups stay restricted, as in core's preview.
+    groups stay restricted, as in core's preview; in a workspace the groups
+    of the version decide, as in ``PageRepository``.
 *   Records, translations, inline children, MM relations and file references
     are overlaid with their workspace versions. New records appear, deleted
-    ones don't, and moved records appear at their new storage page. Counts
+    ones don't, and moved records appear at their new storage page; a version
+    that changes the record type counts with its new type. Counts
     and pagination follow the overlaid result.
 *   Each record of the response (not embedded ones) carries ``previewState``,
     documented in OpenAPI as the optional ``PreviewState`` schema:
