@@ -177,13 +177,13 @@ final class CacheTimeTransitionTest extends ApiFunctionalTestCase
     {
         self::assertSame([200, 'MISS'], $this->showAt('/api/content/702', 0));
         self::assertSame([200, 'HIT'], $this->showAt('/api/content/702', 1199));
-        self::assertSame([404, 'MISS'], $this->showAt('/api/content/702', 1201));
+        self::assertSame([404, ''], $this->showAt('/api/content/702', 1201));
     }
 
     #[Test]
     public function showOfARecordThatStartsLaterExpiresWhenItStarts(): void
     {
-        self::assertSame([404, 'MISS'], $this->showAt('/api/content/701', 0));
+        self::assertSame([404, ''], $this->showAt('/api/content/701', 0));
         self::assertSame([200, 'MISS'], $this->showAt('/api/content/701', 601));
     }
 
@@ -232,7 +232,7 @@ final class CacheTimeTransitionTest extends ApiFunctionalTestCase
 
         self::assertSame([200, 'MISS'], $this->showAt('/api/content/702', 0));
         self::assertSame([200, 'HIT'], $this->showAt('/api/content/702', 1199));
-        self::assertSame([404, 'MISS'], $this->showAt('/api/content/702', 1201));
+        self::assertSame([404, ''], $this->showAt('/api/content/702', 1201));
     }
 
     #[Test]
@@ -258,7 +258,7 @@ final class CacheTimeTransitionTest extends ApiFunctionalTestCase
 
         self::assertSame([200, 'MISS'], $this->showAt('/api/content-setting-on/702', 0));
         self::assertSame([200, 'HIT'], $this->showAt('/api/content-setting-on/702', 1199));
-        self::assertSame([404, 'MISS'], $this->showAt('/api/content-setting-on/702', 1201));
+        self::assertSame([404, ''], $this->showAt('/api/content-setting-on/702', 1201));
     }
 
     #[Test]

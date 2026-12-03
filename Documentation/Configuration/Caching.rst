@@ -101,6 +101,11 @@ For every ``GET`` request to a cached resource the dispatcher:
    ``{table}_{uid}``), stores the response, and returns it with
    ``X-TCA-API-Cache: MISS`` and ``X-Cache-Tags`` headers.
 
+Only responses with status ``200`` are stored. Any other status, e.g. a
+``404`` for a missing record or a ``400`` for an unsortable ``order``, is
+returned as is, without ``X-TCA-API-Cache`` and cache tag headers, and the
+next request runs the handler again.
+
 Response headers
 ----------------
 
@@ -111,7 +116,7 @@ Response headers
    * - Header
      - Value
    * - ``X-TCA-API-Cache``
-     - ``HIT`` or ``MISS``
+     - ``HIT`` or ``MISS`` (``200`` responses only)
    * - ``X-Cache-Tags``
      - Space-separated list of tags for the records in this response,
        e.g. ``tx_myext_domain_model_article_1 tx_myext_domain_model_article_2``
