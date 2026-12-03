@@ -10,12 +10,15 @@
 ,344,0,"child-editor","$argon2i$v=19$m=65536,t=16,p=1$VEg4blFHTmpMUEpObzJnWg$q6hupiNzeDos4sMXBU5yypw+XAlGXYfkggTKYBjqODA",0,"343",0,0,0
 ,345,0,"workspace-editor","$argon2i$v=19$m=65536,t=16,p=1$VEg4blFHTmpMUEpObzJnWg$q6hupiNzeDos4sMXBU5yypw+XAlGXYfkggTKYBjqODA",0,"340",1,0,0
 ,346,0,"tag-editor","$argon2i$v=19$m=65536,t=16,p=1$VEg4blFHTmpMUEpObzJnWg$q6hupiNzeDos4sMXBU5yypw+XAlGXYfkggTKYBjqODA",0,"344",1,0,0
+,349,0,"workspace-child-editor","$argon2i$v=19$m=65536,t=16,p=1$VEg4blFHTmpMUEpObzJnWg$q6hupiNzeDos4sMXBU5yypw+XAlGXYfkggTKYBjqODA",0,"343",1,0,0
 "tx_testpreview_item"
 ,"uid","pid","title","main_tag","sorting","t3ver_oid","t3ver_wsid","t3ver_state","deleted"
 ,28,1,"Main tag changes",101,28,0,0,0,0
 ,29,1,"Main tag changes",102,28,28,1,0,0
 ,30,1,"Main tag set",0,30,0,0,0,0
 ,31,1,"Main tag set",101,30,30,1,0,0
+,32,343,"Locked item",0,32,0,0,0,0
+,33,343,"Locked item",0,32,32,1,0,0
 "tx_testpreview_tag"
 ,"uid","pid","title","hidden","t3ver_oid","t3ver_wsid","t3ver_state","deleted"
 ,105,343,"Hidden tag on a locked page",1,0,0,0,0
@@ -25,6 +28,10 @@
 ,1,105,4,1
 ,1,106,5,1
 ,30,102,1,2
+,13,101,1,4
+,14,101,1,4
+,32,101,1,5
+,33,103,1,2
 "tx_testpreview_child"
 ,"uid","pid","title","parent_id","role","hidden","sorting","t3ver_oid","t3ver_wsid","t3ver_state","deleted"
 ,208,1,"Moves to item 1",6,"",0,8,0,0,0,0
@@ -37,3 +44,5 @@
 ,215,1,"Stops being featured",1,"",0,14,214,1,0,0
 ,216,343,"Hidden on a locked page",1,"",1,16,0,0,0,0
 ,217,343,"Visible on a locked page",1,"",0,17,0,0,0,0
+,218,1,"Moves to a locked page",30,"",0,18,0,0,0,0
+,219,343,"Moves to a locked page",30,"",0,18,218,1,4,0

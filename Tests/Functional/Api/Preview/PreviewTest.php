@@ -274,7 +274,7 @@ final class PreviewTest extends ApiFunctionalTestCase
     {
         return [
             'mm link added in the workspace' => ['tags.title', 'New tag', [], [6]],
-            'mm link removed in the workspace' => ['tags.title', 'Visible tag', [1, 6], [1]],
+            'mm link removed in the workspace' => ['tags.title', 'Visible tag', [1, 6], [1, 13]],
             'child handed to another parent' => ['children.title', 'Moves to item 6', [1], [6]],
             'child made featured' => ['featured.title', 'Becomes featured', [], [1]],
             'child no longer featured' => ['featured.title', 'Stops being featured', [1], []],
@@ -395,6 +395,70 @@ final class PreviewTest extends ApiFunctionalTestCase
         $body = $this->decodeResponseBody($this->request('/_api/relation-items', $headers, 0, 0, ['filters' => ['tags.items.title' => 'Live']]));
 
         self::assertSame([1, 6], array_column($body['hydra:member'], 'uid'));
+    }
+
+    /**
+     * Item 13 is moved to page 1, so the preview selects it through its move pointer 14;
+     * a negated filter must not keep it either.
+     */
+    public function testNegatedRelationPathFilterMatchesAMovedRecord(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_relations.csv');
+        $this->registerResource('negated-items', [
+            'general' => ['resourceName' => 'negated-items', 'resourceType' => 'NegatedItem'] + self::ITEMS['general'],
+            'columns' => ['title' => ['groups' => ['list', 'show']]],
+            'order' => self::ITEMS['order'],
+            'filters' => ['tags.title' => [ExactFilter::class, ['negate' => true]]],
+        ]);
+
+        $body = $this->decodeResponseBody($this->preview('/_api/negated-items', ['filters' => ['tags.title' => 'Visible tag']]));
+
+        self::assertContains(10, array_column($body['hydra:member'], 'uid'));
+        self::assertNotContains(13, array_column($body['hydra:member'], 'uid'));
+        self::assertNotContains(1, array_column($body['hydra:member'], 'uid'));
+    }
+
+    /**
+     * Editor 349 previews workspace 1 and may read items, children and tags, but not on
+     * the locked page 343: a child its version moves there stays at its live place, and
+     * the versions of item 32 there don't change its relations.
+     */
+    public function testWorkspacePreviewKeepsRecordsOnPagesTheEditorMayNotReadLive(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_relations.csv');
+        $this->getConnectionPool()->getConnectionForTable('sys_workspace')->update('sys_workspace', ['members' => 'be_users_349'], ['uid' => 1]);
+        $this->registerResource('relation-items', self::RELATION_ITEMS);
+        $headers = ['X-Test-Auth' => 'be:349', 'X-Test-Scopes' => 'relation-items:read,relation-items:preview', 'X-TCA-API-Preview' => '1'];
+
+        $item = $this->decodeResponseBody($this->request('/_api/relation-items/30', $headers));
+        $filtered = $this->decodeResponseBody($this->request('/_api/relation-items', $headers, 0, 0, ['filters' => ['tags.items.title' => 'Locked item']]));
+
+        self::assertSame([218], array_column($item['children'], 'uid'));
+        self::assertSame([1, 13], array_column($filtered['hydra:member'], 'uid'));
+        self::assertSame([218], array_column($this->decodeResponseBody($this->preview('/_api/relation-items/30'))['children'], 'uid'));
+        self::assertSame([6], array_column($this->decodeResponseBody($this->preview('/_api/relation-items', ['filters' => ['tags.items.title' => 'Locked item']]))['hydra:member'], 'uid'));
+    }
+
+    /**
+     * Items embedded without a storage page restriction: the MM links of item 32 on the
+     * locked page stay live for editor 349, although its version 33 has links of its own.
+     */
+    public function testWorkspacePreviewKeepsLiveLinksOfRecordsOnPagesTheEditorMayNotRead(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_relations.csv');
+        $this->getConnectionPool()->getConnectionForTable('sys_workspace')->update('sys_workspace', ['members' => 'be_users_349'], ['uid' => 1]);
+        $general = ['operations' => []] + self::ITEMS['general'];
+        unset($general['storagePid']);
+        $this->registerResource('preview-items', ['general' => $general, 'columns' => ['title' => ['groups' => ['list', 'show']]]]);
+        $headers = ['X-Test-Auth' => 'be:349', 'X-Test-Scopes' => 'preview-tags:read,preview-tags:preview', 'X-TCA-API-Preview' => '1'];
+        $items = function (int $tag) use ($headers): array {
+            $uids = array_column($this->decodeResponseBody($this->request('/_api/preview-tags/' . $tag, $headers))['items'], 'uid');
+            sort($uids);
+            return $uids;
+        };
+
+        self::assertSame([1, 13, 32], $items(101));
+        self::assertSame([6], $items(103));
     }
 
     public function testPreviewReverseMmFollowsTheWorkspace(): void
@@ -580,7 +644,7 @@ final class PreviewTest extends ApiFunctionalTestCase
     }
 
     /**
-     * @return array<string, array{string, array<string, string>, int}>
+     * @return array<string, array{0: string, 1: array<string, string>, 2: int, 3?: string}>
      */
     public static function previewOutcomes(): array
     {
@@ -591,13 +655,14 @@ final class PreviewTest extends ApiFunctionalTestCase
             'not found' => ['/_api/cached-items/8', $key, 404],
             'forbidden' => ['/_api/cached-items/1', [], 403],
             'storage pid error' => ['/_api/cached-items/1', ['X-Test-Auth' => 'be:340', 'X-Test-Scopes' => 'cached-items:read,cached-items:preview'], 500],
+            'forbidden before the storage pid error' => ['/_api/cached-items/1', ['X-Test-Auth' => 'be:341', 'X-Test-Scopes' => 'cached-items:read,cached-items:preview'], 403, '{$missing.storagePid}'],
         ];
     }
 
     #[DataProvider('previewOutcomes')]
-    public function testNoPreviewOutcomeIsCached(string $path, array $headers, int $status): void
+    public function testNoPreviewOutcomeIsCached(string $path, array $headers, int $status, int|string|null $storagePid = null): void
     {
-        $this->registerCachedItems($status === 500 ? '{$missing.storagePid}' : 1);
+        $this->registerCachedItems($storagePid ?? ($status === 500 ? '{$missing.storagePid}' : 1));
 
         $response = $this->request($path, $headers + ['X-TCA-API-Preview' => '1']);
 

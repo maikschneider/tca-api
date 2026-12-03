@@ -57,7 +57,8 @@ resources without ``general.preview`` and on other operations.
 Related records (embedded relations, inline children, file references and the
 records a relation-path filter walks through) follow the same backend read
 access, record by record: a record of a table the user may not read
-(``tables_select``), or on a page the user may not show, keeps its live state.
+(``tables_select``), or on a page the user may not show, keeps its live state,
+also when its version would move it to such a page.
 It appears only if it is visible live, with its live content and relations.
 
 What a preview returns

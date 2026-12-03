@@ -17,6 +17,7 @@ use TYPO3\CMS\Core\Database\Query\Restriction\FrontendRestrictionContainer;
 use TYPO3\CMS\Core\Domain\Access\RecordAccessVoter;
 use TYPO3\CMS\Core\Domain\Repository\PageRepository;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Core\Versioning\VersionState;
 
 /**
  * Records as the request's context shows them: core's frontend restrictions, and in a
@@ -69,8 +70,9 @@ final class PreviewOverlay
      * Overlays rows read with restrictions() with their versions in the current
      * workspace; records deleted there drop out. With $unsetMovePointers a moved record
      * drops out at its live place, so a query that also selected its move pointer lists
-     * it only at its new place. In a preview, a record of a table or on a page the user
-     * may not read stays as live shows it.
+     * it only at its new place, as versionOL() does. In a preview, a record of a table
+     * or on a page the user may not read stays as live shows it, also when its version
+     * moves it to such a page.
      *
      * @param array<int, array<string, mixed>> $rows
      * @return list<array<string, mixed>>
@@ -85,18 +87,26 @@ final class PreviewOverlay
 
         $pageRepository = $inWorkspace ? GeneralUtility::makeInstance(PageRepository::class, $this->context) : null;
         $liveContext = $this->liveContext();
+        $mayRead = static fn (array $row): bool => $previewAspect === null || $previewAspect->mayRead($table, (int)($row['pid'] ?? 0));
         $result = [];
         foreach ($rows as $row) {
-            if ($previewAspect !== null && !$previewAspect->mayRead($table, (int)($row['pid'] ?? 0))) {
+            $overlaid = $row;
+            if ($mayRead($row)) {
+                $pageRepository?->versionOL($table, $overlaid);
+                if (!\is_array($overlaid)) {
+                    continue;
+                }
+            }
+            if (!$mayRead($row) || !$mayRead($overlaid)) {
                 if ((int)($row['t3ver_wsid'] ?? 0) === 0 && $this->recordAccessVoter->accessGranted($table, $row, $liveContext)) {
                     $result[] = $row;
                 }
                 continue;
             }
-            $pageRepository?->versionOL($table, $row, $unsetMovePointers);
-            if (\is_array($row)) {
-                $result[] = $row;
+            if ($unsetMovePointers && (int)($row['t3ver_oid'] ?? 0) === 0 && VersionState::tryFrom((int)($overlaid['t3ver_state'] ?? 0)) === VersionState::MOVE_POINTER) {
+                continue;
             }
+            $result[] = $overlaid;
         }
 
         return $result;
@@ -191,7 +201,7 @@ final class PreviewOverlay
     /**
      * @param list<int> $uids live records, new records or versions
      * @return array<int, int|null> uid => live uid; null for a record of another workspace
-     *                              or one the previewing user may not read
+     *                              or a workspace record the previewing user may not read
      */
     public function liveUids(string $table, array $uids): array
     {
@@ -202,19 +212,21 @@ final class PreviewOverlay
 
         $qb = $this->connectionPool->getQueryBuilderForTable($table);
         $qb->getRestrictions()->removeAll()->add(GeneralUtility::makeInstance(DeletedRestriction::class));
-        $rows = $qb->select('uid', 't3ver_oid', 't3ver_wsid')
+        $rows = $qb->select('uid', 'pid', 't3ver_oid', 't3ver_wsid')
             ->from($table)
             ->where($qb->expr()->in('uid', $qb->createNamedParameter($uids, Connection::PARAM_INT_ARRAY)))
             ->executeQuery()
             ->fetchAllAssociative();
+        $livePids = $this->pids($table, array_map(intval(...), array_column($rows, 't3ver_oid')));
 
         $live = [];
         foreach ($rows as $row) {
             $workspace = (int)$row['t3ver_wsid'];
+            $liveUid = (int)$row['t3ver_oid'] > 0 ? (int)$row['t3ver_oid'] : (int)$row['uid'];
             $live[(int)$row['uid']] = match (true) {
                 $workspace === 0 => (int)$row['uid'],
-                $workspace !== $this->workspaceId() || $this->readsLive($table) => null,
-                default => (int)$row['t3ver_oid'] > 0 ? (int)$row['t3ver_oid'] : (int)$row['uid'],
+                $workspace !== $this->workspaceId() || !$this->previewsVersion($table, (int)$row['pid'], $livePids[$liveUid] ?? (int)$row['pid']) => null,
+                default => $liveUid,
             };
         }
 
@@ -223,7 +235,8 @@ final class PreviewOverlay
 
     /**
      * @param list<int> $liveUids
-     * @return array<int, int> live uid => uid of its version in the current workspace
+     * @return array<int, int> live uid => uid of its version in the current workspace,
+     *                         for the records whose version the previewing user may read
      */
     public function workspaceVersionUids(string $table, array $liveUids): array
     {
@@ -233,7 +246,7 @@ final class PreviewOverlay
 
         $qb = $this->connectionPool->getQueryBuilderForTable($table);
         $qb->getRestrictions()->removeAll()->add(GeneralUtility::makeInstance(DeletedRestriction::class));
-        $rows = $qb->select('uid', 't3ver_oid')
+        $rows = $qb->select('uid', 'pid', 't3ver_oid')
             ->from($table)
             ->where(
                 $qb->expr()->eq('t3ver_wsid', $qb->createNamedParameter($this->workspaceId(), Connection::PARAM_INT)),
@@ -241,13 +254,49 @@ final class PreviewOverlay
             )
             ->executeQuery()
             ->fetchAllAssociative();
+        $livePids = $this->pids($table, $liveUids);
 
         $versions = [];
         foreach ($rows as $row) {
-            $versions[(int)$row['t3ver_oid']] = (int)$row['uid'];
+            $liveUid = (int)$row['t3ver_oid'];
+            if ($this->previewsVersion($table, (int)$row['pid'], $livePids[$liveUid] ?? (int)$row['pid'])) {
+                $versions[$liveUid] = (int)$row['uid'];
+            }
         }
 
         return $versions;
+    }
+
+    /**
+     * Whether a record's workspace state counts: in a preview the user must be able to
+     * read the record on its live page and on the page its version moves it to.
+     */
+    private function previewsVersion(string $table, int $pid, int $livePid): bool
+    {
+        $previewAspect = $this->previewAspect();
+
+        return $previewAspect === null || ($previewAspect->mayRead($table, $pid) && $previewAspect->mayRead($table, $livePid));
+    }
+
+    /**
+     * @param list<int> $uids
+     * @return array<int, int> uid => pid
+     */
+    private function pids(string $table, array $uids): array
+    {
+        $uids = array_values(array_unique(array_filter($uids)));
+        if ($uids === []) {
+            return [];
+        }
+
+        $qb = $this->connectionPool->getQueryBuilderForTable($table);
+        $qb->getRestrictions()->removeAll()->add(GeneralUtility::makeInstance(DeletedRestriction::class));
+        $pids = [];
+        foreach ($qb->select('uid', 'pid')->from($table)->where($qb->expr()->in('uid', $qb->createNamedParameter($uids, Connection::PARAM_INT_ARRAY)))->executeQuery()->fetchAllAssociative() as $row) {
+            $pids[(int)$row['uid']] = (int)$row['pid'];
+        }
+
+        return $pids;
     }
 
     private function isWorkspaceAware(string $table): bool

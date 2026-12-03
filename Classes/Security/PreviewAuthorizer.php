@@ -75,8 +75,11 @@ final class PreviewAuthorizer
             return true;
         }
 
+        if (!$aspect->mayRead($config->table)) {
+            return false;
+        }
         $pids = StoragePidResolver::readPids($config);
-        if ($pids === null || $pids === [] || !$aspect->mayRead($config->table)) {
+        if ($pids === null || $pids === []) {
             return false;
         }
         foreach ($pids as $pid) {

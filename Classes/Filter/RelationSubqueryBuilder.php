@@ -219,6 +219,8 @@ final class RelationSubqueryBuilder
         }
 
         $holderTable = $hops[0]->sourceTable;
+        // The outer query selects a moved holder through its move pointer, a version uid.
+        $uids = [...$uids, ...array_values($this->previewOverlay->workspaceVersionUids($holderTable, $uids))];
         $set = $this->connectionPool->getQueryBuilderForTable($holderTable);
         $set->getRestrictions()->removeAll();
         $set->select('holder.uid')
