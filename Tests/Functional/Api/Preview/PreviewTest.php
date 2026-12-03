@@ -126,7 +126,8 @@ final class PreviewTest extends ApiFunctionalTestCase
         self::assertSame([1, 2, 3, 4, 6, 10, 13], array_column($body['hydra:member'], 'uid'));
         self::assertSame(7, $body['hydra:totalItems']);
         self::assertSame('Changed in workspace', $body['hydra:member'][4]['title']);
-        self::assertSame('private, no-store', $response->getHeaderLine('Cache-Control'));
+        // TYPO3 13.4 replaces the header for backend sessions with its own no-store variant.
+        self::assertStringContainsString('no-store', $response->getHeaderLine('Cache-Control'));
     }
 
     /**
@@ -317,13 +318,14 @@ final class PreviewTest extends ApiFunctionalTestCase
      */
     public function testBackendKeyWithPreviewScopePreviewsItsUsersWorkspace(): void
     {
-        $body = $this->decodeResponseBody($this->request('/_api/preview-items', [
+        $response = $this->request('/_api/preview-items', [
             'X-Test-Auth' => 'be:342',
             'X-Test-Scopes' => 'preview-items:read,*:preview',
             'X-TCA-API-Preview' => 'true',
-        ]));
+        ]);
 
-        self::assertSame([1, 2, 3, 4, 6, 10, 13], array_column($body['hydra:member'], 'uid'));
+        self::assertSame([1, 2, 3, 4, 6, 10, 13], array_column($this->decodeResponseBody($response)['hydra:member'], 'uid'));
+        self::assertSame('private, no-store', $response->getHeaderLine('Cache-Control'));
     }
 
     /**

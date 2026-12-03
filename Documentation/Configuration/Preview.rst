@@ -84,7 +84,8 @@ Caching
 
 A preview neither reads from nor writes to the response cache, whatever its
 status (``200``, ``404``, ``403``), and sends no ``X-TCA-API-Cache`` header.
-Its responses carry ``Cache-Control: private, no-store``. Live requests use
+Its responses carry ``Cache-Control: private, no-store`` (TYPO3 13.4 sends its
+own ``no-cache, no-store`` for backend sessions). Live requests use
 the cache as before.
 
 Limitations
