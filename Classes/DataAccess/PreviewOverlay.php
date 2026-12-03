@@ -130,9 +130,6 @@ final class PreviewOverlay
 
         $pids = (clone $qb)->select($alias . '.pid')->distinct()->resetOrderBy()->executeQuery()->fetchFirstColumn();
         $readablePids = array_values(array_filter(array_map(intval(...), $pids), static fn (int $pid): bool => $previewAspect->mayRead($table, $pid)));
-        if (\count($readablePids) === \count($pids)) {
-            return;
-        }
 
         $live = GeneralUtility::makeInstance(FrontendRestrictionContainer::class, $this->liveContext())
             ->buildExpression([$alias => $table], $qb->expr());
