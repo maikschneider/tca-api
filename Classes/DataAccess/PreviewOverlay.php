@@ -54,10 +54,6 @@ final class PreviewOverlay
      */
     public function restrictions(string $table): FrontendRestrictionContainer
     {
-        if ($this->readsLive($table)) {
-            return GeneralUtility::makeInstance(FrontendRestrictionContainer::class, $this->liveContext());
-        }
-
         $restrictions = GeneralUtility::makeInstance(FrontendRestrictionContainer::class, $this->context);
         if ($this->workspaceId() > 0 && $this->isWorkspaceAware($table)) {
             $restrictions->removeByType(FrontendGroupRestriction::class);
@@ -118,6 +114,32 @@ final class PreviewOverlay
     public function checksEveryRecord(string $table): bool
     {
         return $table === 'pages' && $this->previewAspect() !== null;
+    }
+
+    /**
+     * Narrows a live-workspace preview query on $table to what rows() would keep, so it
+     * can still be paged and counted in SQL: records of a table or on a page the
+     * previewing user may not read only as live shows them.
+     */
+    public function restrictToReadablePages(QueryBuilder $qb, string $table, string $alias): void
+    {
+        $previewAspect = $this->previewAspect();
+        if ($previewAspect === null || $this->workspaceId() > 0 || $table === 'pages') {
+            return;
+        }
+
+        $pids = (clone $qb)->select($alias . '.pid')->distinct()->resetOrderBy()->executeQuery()->fetchFirstColumn();
+        $readablePids = array_values(array_filter(array_map(intval(...), $pids), static fn (int $pid): bool => $previewAspect->mayRead($table, $pid)));
+        if (\count($readablePids) === \count($pids)) {
+            return;
+        }
+
+        $live = GeneralUtility::makeInstance(FrontendRestrictionContainer::class, $this->liveContext())
+            ->buildExpression([$alias => $table], $qb->expr());
+        $qb->andWhere($readablePids === [] ? $live : $qb->expr()->or(
+            $qb->expr()->in($alias . '.pid', $qb->createNamedParameter($readablePids, Connection::PARAM_INT_ARRAY)),
+            $live,
+        ));
     }
 
     /**
@@ -323,18 +345,9 @@ final class PreviewOverlay
         return (bool)($GLOBALS['TCA'][$table]['ctrl']['versioningWS'] ?? false);
     }
 
-    /** Whether versions of $table in the current workspace count: a preview reads a table its user may not read as live. */
     private function hasWorkspaceVersions(string $table): bool
     {
-        return $this->workspaceId() > 0 && $this->isWorkspaceAware($table) && !$this->readsLive($table);
-    }
-
-    /** Whether a preview reads $table as live, because its user may not read the table. */
-    private function readsLive(string $table): bool
-    {
-        $previewAspect = $this->previewAspect();
-
-        return $previewAspect !== null && !$previewAspect->mayRead($table);
+        return $this->workspaceId() > 0 && $this->isWorkspaceAware($table);
     }
 
     private function previewAspect(): ?PreviewAspect

@@ -61,6 +61,9 @@ access, record by record: a record of a table the user may not read
 also when its version would move it to such a page. Page records are checked
 by their own show permission.
 It appears only if it is visible live, with its live content and relations.
+Reads through ``DataRepository`` with the preview set up (e.g. from an add-on)
+check the top-level records the same way, so a definition without storage pages
+previews only the pages the user may show.
 
 What a preview returns
 ======================
@@ -111,7 +114,8 @@ Limitations
     values. Which records are related follows the workspace, see above.
 *   A collection preview in a workspace, and any preview of a ``pages``
     resource, loads all matching records and pages them after the overlay,
-    with one query per record for its version.
+    with one query per record for its version. Other collection previews add
+    one query for the pages of the matching records.
     Relation-path filters in a preview collect the matching records in PHP,
     a few queries per relation hop.
 *   Polymorphic reverse relations (``MM_oppositeUsage``) show their live

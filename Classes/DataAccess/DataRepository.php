@@ -117,7 +117,7 @@ final class DataRepository
     public function findById(string $table, int $uid, ApiDefinition $config, ?SiteLanguage $language = null, bool $ignoreEnableFields = false, bool $ignoreFrontendGroups = false): ?array
     {
         $inWorkspace = $this->previewOverlay->workspaceId() > 0;
-        $overlaid = $inWorkspace || $this->previewOverlay->checksEveryRecord($table);
+        $overlaid = $inWorkspace || $this->previewOverlay->isPreview();
         $qb = $this->queryBuilder($table);
         if ($ignoreEnableFields) {
             $qb->getRestrictions()->removeAll()->add(new DeletedRestriction());
@@ -171,6 +171,7 @@ final class DataRepository
         foreach ($constraints as [$filterClass, $context]) {
             $this->resolveFilter($filterClass)->apply($qb, $context);
         }
+        $this->previewOverlay->restrictToReadablePages($qb, $table, 't');
 
         foreach ($order as $column => $direction) {
             $qb->addOrderBy($column, $direction);
@@ -222,6 +223,7 @@ final class DataRepository
         foreach ($constraints as [$filterClass, $context]) {
             $this->resolveFilter($filterClass)->apply($qb, $context);
         }
+        $this->previewOverlay->restrictToReadablePages($qb, $table, 't');
 
         if ($this->needsStrictLanguageCount($config, $language)) {
             return \count($this->applyLanguageOverlay($qb->executeQuery()->fetchAllAssociative(), $config, $language));
