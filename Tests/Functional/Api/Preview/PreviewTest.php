@@ -286,6 +286,17 @@ final class PreviewTest extends ApiFunctionalTestCase
         self::assertSame(404, $this->preview('/_api/preview-items/26')->getStatusCode());
     }
 
+    public function testPreviewKeepsRepeatedMmLinks(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_versions.csv');
+
+        $live = $this->decodeResponseBody($this->executeApiRequest('/_api/preview-items/1'));
+        $preview = $this->decodeResponseBody($this->preview('/_api/preview-items/1'));
+
+        self::assertSame([101, 101], array_column($live['tags'], 'uid'));
+        self::assertSame([101, 102, 101], array_column($preview['tags'], 'uid'));
+    }
+
     public function testHeaderIsIgnoredOnAResourceWithoutPreview(): void
     {
         $this->registerResource('live-items', ['general' => ['preview' => false, 'resourceName' => 'live-items'] + self::ITEMS['general']] + self::ITEMS);

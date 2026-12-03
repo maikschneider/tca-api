@@ -31,7 +31,8 @@ A request previews only when **both** apply:
     curl -H 'X-TCA-API-Preview: 1' -H 'Cookie: be_typo_user=…' https://example.org/_api/articles
 
 Without the header, or on a resource without ``general.preview``, the response
-is the live one, also for a backend user working in a workspace.
+is the live one, also for a backend user working in a workspace. CORS
+preflights allow the header.
 
 Who may preview
 ===============

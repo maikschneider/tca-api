@@ -82,6 +82,7 @@ return [
                 'renderType' => 'selectMultipleSideBySide',
                 'foreign_table' => 'tx_testpreview_tag',
                 'MM' => 'tx_testpreview_item_tag_mm',
+                'multiple' => true,
             ],
         ],
         'children' => [

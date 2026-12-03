@@ -631,12 +631,12 @@ final class DataRepository
             if ($uid === null || ($linkedUid === $uid && \in_array($uid, $staleUids, true))) {
                 continue;
             }
-            if (isset($rows[$uid]) && !isset($grouped[$parentUid][$uid])) {
-                $grouped[$parentUid][$uid] = $rows[$uid];
+            if (isset($rows[$uid])) {
+                $grouped[$parentUid][] = $rows[$uid];
             }
         }
 
-        return array_map(array_values(...), $grouped);
+        return $grouped;
     }
 
     /**

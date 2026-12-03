@@ -8,3 +8,6 @@
 ,25,1,"Opened to everyone","0","",24,24,1,0,0
 ,26,1,"Restricted to members","0","",26,0,0,0,0
 ,27,1,"Restricted to members","0","1",26,26,1,0,0
+"tx_testpreview_item_tag_mm"
+,"uid_local","uid_foreign","sorting","sorting_foreign"
+,1,101,3,3
