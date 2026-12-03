@@ -7,6 +7,7 @@ namespace MaikSchneider\TcaApi\Tests\Functional\Api;
 use MaikSchneider\TcaApi\Filter\ExactFilter;
 use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
 use TYPO3\CMS\Core\Cache\CacheManager;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 
 /**
  * Functional tests for the HTTP response cache in RequestDispatcher.
@@ -199,6 +200,65 @@ final class CacheTest extends ApiFunctionalTestCase
         $response = $this->executeApiRequest(self::PATH_ITEM);
 
         self::assertSame('HIT', $response->getHeaderLine('X-TCA-API-Cache'));
+    }
+
+    // ── Only 200 responses are cached ────────────────────────────────────────
+
+    public function testMissingItemIsNotCached(): void
+    {
+        $this->registerCachedResource();
+
+        $first = $this->executeApiRequest('/_api/cached-articles/999');
+        $second = $this->executeApiRequest('/_api/cached-articles/999');
+
+        self::assertSame(404, $first->getStatusCode());
+        self::assertSame(404, $second->getStatusCode());
+        self::assertSame('', $first->getHeaderLine('X-TCA-API-Cache'));
+        self::assertSame('', $second->getHeaderLine('X-TCA-API-Cache'));
+    }
+
+    public function testBadRequestIsNotCached(): void
+    {
+        $this->registerCachedResource();
+
+        $first = $this->executeApiRequest(self::PATH_COLLECTION, ['order' => ['title' => 'asc']]);
+        $second = $this->executeApiRequest(self::PATH_COLLECTION, ['order' => ['title' => 'asc']]);
+
+        self::assertSame(400, $first->getStatusCode());
+        self::assertSame(400, $second->getStatusCode());
+        self::assertSame('', $first->getHeaderLine('X-TCA-API-Cache'));
+        self::assertSame('', $second->getHeaderLine('X-TCA-API-Cache'));
+    }
+
+    public function testErrorResponseWritesNoCacheEntry(): void
+    {
+        $this->registerCachedResource();
+
+        $this->executeApiRequest('/_api/cached-articles/999');
+        self::assertSame(0, $this->countCacheEntries());
+
+        $this->executeApiRequest(self::PATH_ITEM);
+        self::assertSame(1, $this->countCacheEntries());
+    }
+
+    public function testValidItemIsCachedWithStatus200(): void
+    {
+        $this->registerCachedResource();
+
+        $miss = $this->executeApiRequest(self::PATH_ITEM);
+        $hit = $this->executeApiRequest(self::PATH_ITEM);
+
+        self::assertSame(200, $miss->getStatusCode());
+        self::assertSame('MISS', $miss->getHeaderLine('X-TCA-API-Cache'));
+        self::assertSame(200, $hit->getStatusCode());
+        self::assertSame('HIT', $hit->getHeaderLine('X-TCA-API-Cache'));
+    }
+
+    private function countCacheEntries(): int
+    {
+        return (int)$this->get(ConnectionPool::class)
+            ->getConnectionForTable('cache_tca_api')
+            ->count('*', 'cache_tca_api', []);
     }
 
     // ── Top-level filter param cache keys ─────────────────────────────────────

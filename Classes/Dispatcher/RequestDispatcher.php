@@ -204,6 +204,12 @@ final class RequestDispatcher
             return $this->methodNotAllowed($operation);
         }
 
+        // A hit is replayed as 200, so any other status must not be stored.
+        if ($cacheKey !== null && $response->getStatusCode() !== 200) {
+            $this->cacheTagCollector->reset();
+            return $response;
+        }
+
         // ── Cache: store response and attach tags on miss ────────────────
         if ($cacheKey !== null) {
             $body = (string)$response->getBody();
