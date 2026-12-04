@@ -68,6 +68,7 @@
 			"MaikSchneider\\TcaApiTestEvents\\": "Tests/Functional/Fixtures/Extensions/test_events/Classes",
 			"MaikSchneider\\TcaApiTestHideOnWrite\\": "Tests/Functional/Fixtures/Extensions/test_hide_on_write/Classes",
 			"MaikSchneider\\TcaApiTestOpenApiDocument\\": "Tests/Functional/Fixtures/Extensions/test_openapi_document/Classes",
+			"MaikSchneider\\TcaApiTestPreview\\": "Tests/Functional/Fixtures/Extensions/test_preview/Classes",
 			"MaikSchneider\\TcaApi\\Tests\\": "Tests"
 		}
 	},
