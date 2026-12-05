@@ -154,6 +154,25 @@ final class DataRepository
         return $this->applyLanguageOverlay([$row], $config, $language)[0] ?? null;
     }
 
+    /**
+     * One page of the collection and the total of matching records. Where the page is cut
+     * after the overlay (see pagesAfterOverlay()), both come from one read of the matches.
+     *
+     * @return array{array<int, array<string, mixed>>, int}
+     */
+    public function findCollectionWithTotal(string $table, array $constraints, int $limit, int $offset, array $order, ApiDefinition $config, ?SiteLanguage $language = null): array
+    {
+        if (!$this->pagesAfterOverlay($table)) {
+            $total = $this->count($table, $constraints, $config, $language);
+
+            return [$this->findCollection($table, $constraints, $limit, $offset, $order, $config, $language), $total];
+        }
+
+        $matches = $this->findCollection($table, $constraints, 0, 0, $order, $config, $language);
+
+        return [\array_slice($matches, $offset, $limit > 0 ? $limit : null), \count($matches)];
+    }
+
     public function findCollection(string $table, array $constraints, int $limit, int $offset, array $order, ApiDefinition $config, ?SiteLanguage $language = null): array
     {
         $inWorkspace = $this->previewOverlay->workspaceId() > 0;
@@ -177,16 +196,8 @@ final class DataRepository
             $qb->addOrderBy($column, $direction);
         }
 
-        if ($inWorkspace || $this->previewOverlay->checksEveryRecord($table)) {
-            // Versions drop records (deleted, moved away, translation deleted under strict
-            // fallback), so the page is cut after both overlays. A moved record is selected
-            // through its move pointer at its new place.
-            $rows = $this->applyLanguageOverlay(array_values(array_filter(
-                $this->previewOverlay->rows($table, $qb->executeQuery()->fetchAllAssociative(), true),
-                fn (array $row): bool => $this->isInScope($row, $config),
-            )), $config, $language);
-
-            return \array_slice($rows, $offset, $limit > 0 ? $limit : null);
+        if ($this->pagesAfterOverlay($table)) {
+            return \array_slice($this->overlaidMatches($qb, $table, $config, $language), $offset, $limit > 0 ? $limit : null);
         }
 
         if ($limit > 0) {
@@ -201,7 +212,7 @@ final class DataRepository
 
     public function count(string $table, array $constraints, ApiDefinition $config, ?SiteLanguage $language = null): int
     {
-        if ($this->previewOverlay->workspaceId() > 0 || $this->previewOverlay->checksEveryRecord($table)) {
+        if ($this->pagesAfterOverlay($table)) {
             return \count($this->findCollection($table, $constraints, 0, 0, [], $config, $language));
         }
 
@@ -541,6 +552,30 @@ final class DataRepository
         $qb->setRestrictions($this->previewOverlay->restrictions($table));
 
         return $qb;
+    }
+
+    /**
+     * Versions drop records (deleted, moved away, translation deleted under strict
+     * fallback) and a preview checks page records one by one, so there the page is cut
+     * after the overlays instead of in SQL.
+     */
+    private function pagesAfterOverlay(string $table): bool
+    {
+        return $this->previewOverlay->workspaceId() > 0 || $this->previewOverlay->checksEveryRecord($table);
+    }
+
+    /**
+     * Every match of $qb with both overlays applied, in scope of the resource. A moved
+     * record is selected through its move pointer at its new place.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function overlaidMatches(QueryBuilder $qb, string $table, ApiDefinition $config, ?SiteLanguage $language): array
+    {
+        return $this->applyLanguageOverlay(array_values(array_filter(
+            $this->previewOverlay->rows($table, $qb->executeQuery()->fetchAllAssociative(), true),
+            fn (array $row): bool => $this->isInScope($row, $config),
+        )), $config, $language);
     }
 
     /** Whether an overlaid row lies on the resource's storage pids and has one of its record types. */

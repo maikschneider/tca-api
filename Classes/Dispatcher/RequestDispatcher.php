@@ -134,13 +134,15 @@ final class RequestDispatcher
         }
 
         // Records are read live unless the request previews; a backend session's
-        // workspace alone must not reach the output or the response cache.
+        // workspace or visibility (e.g. the admin panel's "show hidden records") alone
+        // must not reach the output or the response cache.
         $aspects = [
             'workspace' => $this->context->getAspect('workspace'),
             'visibility' => $this->context->getAspect('visibility'),
             PreviewAspect::NAME => $this->context->hasAspect(PreviewAspect::NAME) ? $this->context->getAspect(PreviewAspect::NAME) : new PreviewAspect(),
         ];
         $this->context->setAspect('workspace', new WorkspaceAspect(0));
+        $this->context->setAspect('visibility', new VisibilityAspect());
         try {
             return $this->dispatchResource($request, $ctx, $config, $method, $siteSettings);
         } finally {

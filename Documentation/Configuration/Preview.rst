@@ -31,7 +31,8 @@ A request previews only when **both** apply:
     curl -H 'X-TCA-API-Preview: 1' -H 'Cookie: be_typo_user=…' https://example.org/_api/articles
 
 Without the header, or on a resource without ``general.preview``, the response
-is the live one, also for a backend user working in a workspace. CORS
+is the live one, also for a backend user working in a workspace or showing
+hidden records in the admin panel. CORS
 preflights allow the header.
 
 Who may preview
@@ -113,8 +114,8 @@ Limitations
     match a filter on its new value. New records are filtered by their own
     values. Which records are related follows the workspace, see above.
 *   A collection preview in a workspace, and any preview of a ``pages``
-    resource, loads all matching records and pages them after the overlay,
-    with one query per record for its version. Other collection previews add
+    resource, loads all matching records once for the page and the total and
+    pages them after the overlay, with one query per record for its version. Other collection previews add
     one query for the pages of the matching records.
     Relation-path filters in a preview collect the matching records in PHP,
     a few queries per relation hop.

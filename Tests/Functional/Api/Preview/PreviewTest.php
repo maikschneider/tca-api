@@ -236,6 +236,22 @@ final class PreviewTest extends ApiFunctionalTestCase
         self::assertSame('Changed', $body['hydra:member'][1]['title']);
     }
 
+    /**
+     * A visibility aspect set before the API, as the admin panel's preview module sets it,
+     * must not reach a live read or the shared response cache.
+     */
+    public function testVisibilitySetBeforeTheApiDoesNotReachLiveReads(): void
+    {
+        $this->registerCachedItems();
+
+        $response = $this->request('/_api/cached-items', ['X-Test-Show-Hidden' => '1'], 2);
+
+        self::assertSame([1, 6, 8, 11], array_column($this->decodeResponseBody($response)['hydra:member'], 'uid'));
+        $cached = $this->executeApiRequest('/_api/cached-items');
+        self::assertSame('HIT', $cached->getHeaderLine('X-TCA-API-Cache'));
+        self::assertSame([1, 6, 8, 11], array_column($this->decodeResponseBody($cached)['hydra:member'], 'uid'));
+    }
+
     public function testPreviewRelationsFollowTheWorkspace(): void
     {
         $item = $this->decodeResponseBody($this->preview('/_api/preview-items/1'));

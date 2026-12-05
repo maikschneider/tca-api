@@ -30,10 +30,15 @@ final class CountingDriverMiddleware implements Middleware
                 return new class(parent::connect($params)) extends AbstractConnectionMiddleware {
                     public function prepare(string $sql): Statement
                     {
-                        return new class(parent::prepare($sql)) extends AbstractStatementMiddleware {
+                        return new class(parent::prepare($sql), $sql) extends AbstractStatementMiddleware {
+                            public function __construct(Statement $wrappedStatement, private readonly string $sql)
+                            {
+                                parent::__construct($wrappedStatement);
+                            }
+
                             public function execute(): Result
                             {
-                                QueryCounter::record();
+                                QueryCounter::record($this->sql);
 
                                 return parent::execute();
                             }
@@ -42,14 +47,14 @@ final class CountingDriverMiddleware implements Middleware
 
                     public function query(string $sql): Result
                     {
-                        QueryCounter::record();
+                        QueryCounter::record($sql);
 
                         return parent::query($sql);
                     }
 
                     public function exec(string $sql): int|string
                     {
-                        QueryCounter::record();
+                        QueryCounter::record($sql);
 
                         return parent::exec($sql);
                     }

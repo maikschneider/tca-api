@@ -6,6 +6,11 @@
 	"require": {
 		"maikschneider/tca-api": "*"
 	},
+	"autoload": {
+		"psr-4": {
+			"MaikSchneider\\TcaApiTestPreview\\": "Classes/"
+		}
+	},
 	"extra": {
 		"typo3/cms": {
 			"extension-key": "test_preview"
