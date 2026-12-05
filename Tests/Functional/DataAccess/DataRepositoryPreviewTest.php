@@ -90,6 +90,20 @@ final class DataRepositoryPreviewTest extends ApiFunctionalTestCase
         self::assertSame($this->childUids(), $paged);
     }
 
+    #[Test]
+    public function liveLookupIgnoringEnableFieldsSkipsWorkspaceRecords(): void
+    {
+        $definition = ApiDefinition::fromArray([
+            'general' => ['table' => 'tx_testpreview_item', 'resourceName' => 'preview-items', 'resourceType' => 'PreviewItem', 'operations' => ['list'], 'storagePid' => 1],
+            'columns' => ['title' => ['groups' => ['list']]],
+        ]);
+        $repository = $this->get(DataRepository::class);
+
+        self::assertNotNull($repository->findById('tx_testpreview_item', 2, $definition, ignoreEnableFields: true));
+        self::assertNull($repository->findById('tx_testpreview_item', 7, $definition, ignoreEnableFields: true));
+        self::assertNull($repository->findById('tx_testpreview_item', 10, $definition, ignoreEnableFields: true));
+    }
+
     private function previewAs(int $backendUserUid): void
     {
         $user = GeneralUtility::makeInstance(BackendUserAuthentication::class);

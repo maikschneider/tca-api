@@ -15,9 +15,9 @@ use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Expression\CompositeExpression;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
-use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\EndTimeRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\FrontendGroupRestriction;
+use TYPO3\CMS\Core\Database\Query\Restriction\HiddenRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\StartTimeRestriction;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
 
@@ -107,8 +107,9 @@ final class DataRepository
     }
 
     /**
-     * @param bool $ignoreEnableFields Also return a hidden or scheduled record (enable fields
-     *                                 hidden, starttime, endtime); deleted records stay excluded.
+     * @param bool $ignoreEnableFields Also return a hidden, scheduled or group-restricted record (enable
+     *                                 fields hidden, starttime, endtime, fe_group); deleted and
+     *                                 workspace records stay excluded.
      *                                 Used to read a record back after a write, which may hide it.
      * @param bool $ignoreFrontendGroups Also return a record restricted to frontend user groups
      *                                   the request's user is not a member of. Used to find the
@@ -120,7 +121,11 @@ final class DataRepository
         $overlaid = $inWorkspace || $this->previewOverlay->isPreview();
         $qb = $this->queryBuilder($table);
         if ($ignoreEnableFields) {
-            $qb->getRestrictions()->removeAll()->add(new DeletedRestriction());
+            $qb->getRestrictions()
+                ->removeByType(HiddenRestriction::class)
+                ->removeByType(StartTimeRestriction::class)
+                ->removeByType(EndTimeRestriction::class)
+                ->removeByType(FrontendGroupRestriction::class);
         }
         if ($ignoreFrontendGroups) {
             $qb->getRestrictions()->removeByType(FrontendGroupRestriction::class);
