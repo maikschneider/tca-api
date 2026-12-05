@@ -1,0 +1,9 @@
+"tx_testpreview_item"
+,"uid","pid","title","sys_language_uid","l10n_parent","sorting","t3ver_oid","t3ver_wsid","t3ver_state","deleted"
+,20,1,"Live DE",1,1,1,0,0,0,0
+,21,1,"Live DE in workspace",1,1,1,20,1,0,0
+,22,1,"Changed DE new in workspace",1,6,6,0,1,1,0
+,23,1,"Deleted DE",1,8,8,0,0,0,0
+,30,1,"Live FR",2,1,1,0,0,0,0
+,31,1,"Live FR",2,6,6,0,0,0,0
+,32,1,"Live FR",2,1,1,30,1,2,0

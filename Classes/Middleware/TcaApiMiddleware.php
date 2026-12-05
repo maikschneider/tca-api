@@ -144,7 +144,7 @@ final class TcaApiMiddleware implements MiddlewareInterface
     {
         $headers = [];
         $configured = GeneralUtility::trimExplode(',', (string)$settings->get('tca_api.corsAllowHeaders', ''), true);
-        foreach (['Content-Type', 'Authorization', 'X-Locale', ...$this->authenticatorChain->getRequestHeaders(), ...$configured] as $header) {
+        foreach (['Content-Type', 'Authorization', 'X-Locale', RequestDispatcher::PREVIEW_HEADER, ...$this->authenticatorChain->getRequestHeaders(), ...$configured] as $header) {
             $headers[strtolower($header)] ??= $header;
         }
 

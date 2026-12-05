@@ -34,6 +34,6 @@ final class ApiKeyCorsTest extends ApiFunctionalTestCase
         );
 
         self::assertSame(204, $response->getStatusCode());
-        self::assertSame('Content-Type, Authorization, X-Locale, X-API-Key', $response->getHeaderLine('Access-Control-Allow-Headers'));
+        self::assertSame('Content-Type, Authorization, X-Locale, X-TCA-API-Preview, X-API-Key', $response->getHeaderLine('Access-Control-Allow-Headers'));
     }
 }

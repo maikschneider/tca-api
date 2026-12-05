@@ -152,6 +152,24 @@ final class ApiDefinitionTest extends TestCase
     }
 
     #[Test]
+    public function previewIsOffByDefault(): void
+    {
+        self::assertFalse(ApiDefinition::fromArray(self::minimalConfig())->preview);
+    }
+
+    #[Test]
+    public function previewThatIsNoBooleanThrows(): void
+    {
+        $cfg = self::minimalConfig();
+        $cfg['general']['preview'] = 1;
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('general.preview must be a boolean');
+
+        ApiDefinition::fromArray($cfg);
+    }
+
+    #[Test]
     public function enabledSettingIsNullWhenOmitted(): void
     {
         self::assertNull(ApiDefinition::fromArray(self::minimalConfig())->enabledSetting);

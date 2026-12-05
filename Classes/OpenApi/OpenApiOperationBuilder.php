@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\OpenApi;
 
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
+use MaikSchneider\TcaApi\Dispatcher\RequestDispatcher;
 use MaikSchneider\TcaApi\Enum\AccessRole;
 use MaikSchneider\TcaApi\Filter\FilterDefinition;
 use MaikSchneider\TcaApi\Filter\MultiValueFilterInterface;
@@ -20,7 +21,7 @@ final readonly class OpenApiOperationBuilder
             'operationId' => 'list' . $this->toPascalCase($resourceName),
             'tags' => [$config->tagName()],
             'x-typo3-access-role' => $this->accessRoleValue($config->securityRole('list')),
-            'parameters' => $this->buildQueryParams($resourceName, $config),
+            'parameters' => [...$this->buildQueryParams($resourceName, $config), ...$this->previewParameters($config)],
             'responses' => [
                 '200' => [
                     'description' => 'Successful response',
@@ -52,6 +53,7 @@ final readonly class OpenApiOperationBuilder
                     'explode' => true,
                     'schema' => ['type' => 'array', 'items' => ['type' => 'string']],
                 ],
+                ...$this->previewParameters($config),
             ],
             'responses' => [
                 '200' => [
@@ -67,6 +69,27 @@ final readonly class OpenApiOperationBuilder
                 '500' => $this->errorResponse('Internal server error'),
             ],
         ];
+    }
+
+    /**
+     * The preview request header, on a resource that answers previews.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function previewParameters(ApiDefinition $config): array
+    {
+        if (!$config->preview) {
+            return [];
+        }
+
+        return [[
+            'name' => RequestDispatcher::PREVIEW_HEADER,
+            'in' => 'header',
+            'description' => 'Preview: also return hidden and scheduled records and the versions of the backend user\'s workspace, each with its previewState. '
+                . 'Needs a backend user who may read the records in the backend; an API key also needs the scope "' . $config->resourceName . ':preview". '
+                . 'Anyone else gets 403. Preview responses are never cached.',
+            'schema' => ['type' => 'string', 'enum' => ['1', 'true']],
+        ]];
     }
 
     public function buildCreateOperation(string $resourceName, string $schemaName, ApiDefinition $config): array

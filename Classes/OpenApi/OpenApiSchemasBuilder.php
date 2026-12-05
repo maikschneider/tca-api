@@ -11,6 +11,7 @@ use MaikSchneider\TcaApi\Registry\ApiRegistry;
 use MaikSchneider\TcaApi\Serializer\Processing\RouteEnhancerProcessor;
 use MaikSchneider\TcaApi\Serializer\Processing\TypoLinkProcessor;
 use MaikSchneider\TcaApi\Serializer\RelationSerializer;
+use MaikSchneider\TcaApi\Serializer\ResourceSerializer;
 use MaikSchneider\TcaApi\Tca\RecordTypeFields;
 use MaikSchneider\TcaApi\Tca\RelationCardinality;
 use MaikSchneider\TcaApi\Tca\SqlColumnTypes;
@@ -18,6 +19,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 final readonly class OpenApiSchemasBuilder
 {
+    private const PREVIEW_STATE_SCHEMA = 'PreviewState';
+
     public function __construct(
         private SqlColumnTypes $sqlColumnTypes,
     ) {
@@ -132,6 +135,20 @@ final readonly class OpenApiSchemasBuilder
             }
         }
 
+        if (array_filter($resources, static fn (ApiDefinition $config): bool => $config->preview) !== []) {
+            $schemas[self::PREVIEW_STATE_SCHEMA] = [
+                'type' => 'object',
+                'description' => 'State of a record in a preview response: what makes it invisible live and whether its content comes from a workspace version.',
+                'properties' => [
+                    'hidden' => ['type' => 'boolean'],
+                    'starttime' => ['oneOf' => [['type' => 'string', 'format' => 'date-time'], ['type' => 'null']]],
+                    'endtime' => ['oneOf' => [['type' => 'string', 'format' => 'date-time'], ['type' => 'null']]],
+                    'versionState' => ['type' => 'string', 'enum' => ['live', 'new', 'changed', 'moved']],
+                ],
+                'required' => ['hidden', 'starttime', 'endtime', 'versionState'],
+            ];
+        }
+
         return $schemas;
     }
 
@@ -166,6 +183,11 @@ final readonly class OpenApiSchemasBuilder
                 continue;
             }
             $properties[$vpName] = $this->buildVirtualPropertySchema($vpDef, $config);
+        }
+
+        // Only preview responses carry it, so it stays optional.
+        if ($config->preview && $remainingDepth < 0) {
+            $properties[ResourceSerializer::PREVIEW_STATE] = ['$ref' => '#/components/schemas/' . self::PREVIEW_STATE_SCHEMA];
         }
 
         return ['type' => 'object', 'properties' => $properties];

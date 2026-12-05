@@ -1,0 +1,8 @@
+"be_groups"
+,"uid","pid","title","tables_select","db_mountpoints"
+,346,0,"Article editors","tx_myext_domain_model_article","1"
+,347,0,"Article and file editors","tx_myext_domain_model_article,sys_file_reference","1"
+"be_users"
+,"uid","pid","username","password","admin","usergroup","workspace_id","disable","deleted"
+,347,0,"article-editor","$argon2i$v=19$m=65536,t=16,p=1$VEg4blFHTmpMUEpObzJnWg$q6hupiNzeDos4sMXBU5yypw+XAlGXYfkggTKYBjqODA",0,"346",1,0,0
+,348,0,"file-editor","$argon2i$v=19$m=65536,t=16,p=1$VEg4blFHTmpMUEpObzJnWg$q6hupiNzeDos4sMXBU5yypw+XAlGXYfkggTKYBjqODA",0,"347",1,0,0
