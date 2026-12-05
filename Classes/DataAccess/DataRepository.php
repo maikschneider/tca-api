@@ -258,7 +258,8 @@ final class DataRepository
 
     /**
      * Bulk-fetch hasMany related records via an MM intermediate table.
-     * Returns [parentUid => [rows]] preserving MM sorting order.
+     * Returns [parentUid => [rows]] preserving MM sorting order: `sorting` when read from
+     * the owning side (parent in uid_local), `sorting_foreign` from the opposite side.
      *
      * When $language is provided, only default-language (sys_language_uid IN (0,-1)) rows
      * are fetched and language overlay is applied to the result set.
@@ -289,7 +290,7 @@ final class DataRepository
                 'mm.' . $mmParentKey,
                 array_map(fn (int $uid) => $qb->createNamedParameter($uid), $parentUids),
             ))
-            ->addOrderBy('mm.sorting');
+            ->addOrderBy($mmParentKey === 'uid_foreign' ? 'mm.sorting_foreign' : 'mm.sorting');
 
         foreach ($mmConstraints as $col => $val) {
             $qb->andWhere($qb->expr()->eq('mm.' . $col, $qb->createNamedParameter($val)));

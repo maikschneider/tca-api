@@ -1,0 +1,21 @@
+"tx_myext_domain_model_article"
+,"uid","pid","title","color_id","hidden","deleted","tstamp","crdate","related_colors_mm_grp"
+,8100,1,"MM Sorting Article A",0,0,0,1704067200,1704067200,2
+,8101,1,"MM Sorting Article B",0,0,0,1704067200,1704067200,1
+"tx_myext_domain_model_color"
+,"uid","pid","name","hidden","deleted"
+,3100,1,"MM Sorting Color A",0,0
+,3101,1,"MM Sorting Color B",0,0
+"sys_category"
+,"uid","pid","title","hidden","deleted","parent"
+,3100,1,"MM Sorting Category A",0,0,0
+,3101,1,"MM Sorting Category B",0,0,0
+"tx_myext_article_colors_mm"
+,"uid_local","uid_foreign","sorting","sorting_foreign"
+,8100,3100,1,2
+,8100,3101,2,1
+,8101,3100,2,1
+"sys_category_record_mm"
+,"uid_local","uid_foreign","tablenames","fieldname","sorting","sorting_foreign"
+,3100,8100,"tx_myext_domain_model_article","categories",1,2
+,3101,8100,"tx_myext_domain_model_article","categories",2,1
