@@ -52,6 +52,10 @@ to a backend user also needs the scope ``{resourceName}:preview`` (or
 ``*:preview``); it previews the workspace stored for that user. ``articles:*``
 and keys without scopes don't preview, see :ref:`scopes`.
 
+Preview comes on top of the resource's normal ``list``/``show`` access, which
+is checked first. A key therefore needs a read scope too, e.g.
+``articles:read,articles:preview``.
+
 Anyone else who sends the header gets ``403``. The header is ignored on
 resources without ``general.preview`` and on other operations.
 
@@ -111,7 +115,8 @@ Limitations
 
 *   Filters and ``order`` compare the stored values of the live records, as
     core's frontend queries do; a column changed only in the workspace doesn't
-    match a filter on its new value. New records are filtered by their own
+    match a filter on its new value. New records, and records moved in the
+    workspace (selected at their new place), are filtered by their version's
     values. Which records are related follows the workspace, see above.
 *   A collection preview in a workspace, and any preview of a ``pages``
     resource, loads all matching records once for the page and the total and
