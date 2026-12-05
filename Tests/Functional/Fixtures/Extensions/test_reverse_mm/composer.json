@@ -1,0 +1,14 @@
+{
+	"name": "maikschneider/tca-api-test-reverse-mm",
+	"description": "Functional test fixture: opposite side of an MM group relation",
+	"type": "typo3-cms-extension",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"maikschneider/tca-api": "*"
+	},
+	"extra": {
+		"typo3/cms": {
+			"extension-key": "test_reverse_mm"
+		}
+	}
+}
