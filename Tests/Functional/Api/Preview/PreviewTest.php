@@ -676,7 +676,8 @@ final class PreviewTest extends ApiFunctionalTestCase
     {
         $this->registerCachedItems();
 
-        self::assertSame('MISS', $this->executeApiRequest('/_api/cached-items')->getHeaderLine('X-TCA-API-Cache'));
+        $live = $this->executeApiRequest('/_api/cached-items');
+        self::assertSame('MISS', $live->getHeaderLine('X-TCA-API-Cache'));
         self::assertSame(1, $this->countCacheRows());
 
         $preview = $this->preview('/_api/cached-items');
@@ -684,7 +685,9 @@ final class PreviewTest extends ApiFunctionalTestCase
         self::assertSame(7, $this->decodeResponseBody($preview)['hydra:totalItems']);
         self::assertSame(1, $this->countCacheRows());
 
-        self::assertSame('HIT', $this->executeApiRequest('/_api/cached-items')->getHeaderLine('X-TCA-API-Cache'));
+        $hit = $this->executeApiRequest('/_api/cached-items');
+        self::assertSame('HIT', $hit->getHeaderLine('X-TCA-API-Cache'));
+        self::assertSame((string)$live->getBody(), (string)$hit->getBody());
     }
 
     /**
