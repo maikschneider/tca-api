@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Rebuilds the throwaway "integration" branch: main plus every open pull request
-# labelled "integration", merged in PR-number order. Conflicting PRs are skipped.
+# against main labelled "integration", merged in PR-number order. Conflicting PRs are skipped.
 # PRs from forks are never merged, so their code never runs with a write token.
 #
 # Usage: Build/integration.sh [--push]
@@ -23,9 +23,19 @@ git fetch --quiet "$remote" main
 git checkout --quiet --detach "$remote/main"
 base=$(git rev-parse HEAD)
 
+# Filtered here: `gh pr list --label` queries the search index, which lags behind label events.
+prs=$(
+    gh pr list --state open --base main --limit 200 \
+        --json number,isCrossRepository,title,labels \
+        --jq "map(select(any(.labels[]; .name == \"$label\"))) | sort_by(.number)[] | [.number, .isCrossRepository, .title] | @tsv"
+)
+
 merged=()
 skipped=()
 while IFS=$'\t' read -r number fork title; do
+    if [[ -z $number ]]; then
+        continue
+    fi
     if [[ $fork == true ]]; then
         skipped+=("#$number $title: from a fork, not merged")
         continue
@@ -39,12 +49,7 @@ while IFS=$'\t' read -r number fork title; do
         git merge --abort
         skipped+=("#$number $title (\`${head:0:7}\`): conflicts in ${conflicts:-unknown files}")
     fi
-done < <(
-    # Filtered here: `gh pr list --label` queries the search index, which lags behind label events.
-    gh pr list --state open --limit 200 \
-        --json number,isCrossRepository,title,labels \
-        --jq "map(select(any(.labels[]; .name == \"$label\"))) | sort_by(.number)[] | [.number, .isCrossRepository, .title] | @tsv"
-)
+done <<<"$prs"
 
 result=$(git rev-parse HEAD)
 pushed=false

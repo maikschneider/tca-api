@@ -84,7 +84,7 @@ ddev composer composer:normalize
 
 ## Integration Branch
 
-`integration` is a throwaway branch for testing several pull requests together. A workflow rebuilds it from `main` plus every open PR labelled `integration` whenever `main`, a labelled PR or a label changes, then runs the tests on it. PRs that conflict are skipped and listed in the job summary. PRs from forks are never merged, so their code never runs with a write token.
+`integration` is a throwaway branch for testing several pull requests together. A workflow rebuilds it from `main` plus every open PR against `main` labelled `integration` whenever `main`, a labelled PR or a label changes, then runs the tests on it. PRs that conflict are skipped and listed in the job summary. PRs from forks are never merged, so their code never runs with a write token.
 
 The branch is force-pushed on every rebuild: never base work on it, never open a PR against it, never merge it.
 
