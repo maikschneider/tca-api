@@ -161,7 +161,8 @@ final class PreviewOverlay
     }
 
     /**
-     * MM links as the current workspace sees them, in MM sorting. The parent key column
+     * MM links as the current workspace sees them, in the MM sorting of the side they are
+     * read from (`sorting_foreign` when the parent is in uid_foreign). The parent key column
      * holds the parent's version uid where the parent was edited in the workspace, and
      * the other side may hold versions too; both map back to live uids, as
      * RelationHandler does.
@@ -194,7 +195,7 @@ final class PreviewOverlay
         $qb->select($mmParentKey, $mmForeignKey)
             ->from($mmTable)
             ->where($qb->expr()->in($mmParentKey, $qb->createNamedParameter(array_values($keys), Connection::PARAM_INT_ARRAY)))
-            ->orderBy('sorting');
+            ->orderBy($mmParentKey === 'uid_foreign' ? 'sorting_foreign' : 'sorting');
         foreach ($mmConstraints as $col => $val) {
             $qb->andWhere($qb->expr()->eq($col, $qb->createNamedParameter($val)));
         }

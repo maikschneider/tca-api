@@ -9,6 +9,9 @@ use MaikSchneider\TcaApi\Serializer\ResourceSerializer;
 use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Http\Message\ResponseInterface;
+use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequest;
+use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequestContext;
 
 /**
  * MM relations follow the sorting column of the side they are read from, like core's
@@ -24,9 +27,12 @@ use PHPUnit\Framework\Attributes\Test;
  */
 final class MmSortingTest extends ApiFunctionalTestCase
 {
+    protected array $coreExtensionsToLoad = ['workspaces'];
+
     protected array $testExtensionsToLoad = [
         'tca_api',
         __DIR__ . '/../../Fixtures/Extensions/test_reverse_mm',
+        __DIR__ . '/../../Fixtures/Extensions/test_preview',
     ];
 
     protected function setUp(): void
@@ -89,6 +95,67 @@ final class MmSortingTest extends ApiFunctionalTestCase
         );
 
         self::assertSame($expected, array_column($item[$column], 'uid'));
+    }
+
+    /**
+     * Fixture (MmSorting/mm_sorting_preview.csv), workspace 1: item 8201 has the version
+     * 8202, whose MM rows replace the live ones. Item 8202 → tags: 8201 (sorting 1),
+     * 8200 (sorting 2); tag 8200 → items (opposite): 8202 (sorting_foreign 1), 8200 (sorting_foreign 2).
+     */
+    #[Test]
+    public function previewedRelationFollowsTheSortingOfItsSide(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/be_users.csv');
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/sys_workspace.csv');
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/MmSorting/mm_sorting_preview.csv');
+        $this->registerPreviewResources();
+
+        $liveTag = $this->decodeResponseBody($this->executeApiRequest('/_api/mms-preview-tags/8200'));
+        $tag = $this->decodeResponseBody($this->preview('/_api/mms-preview-tags/8200'));
+        $item = $this->decodeResponseBody($this->preview('/_api/mms-preview-items/8201'));
+
+        self::assertSame([8200, 8201], array_column($liveTag['items'], 'uid'));
+        self::assertSame([8201, 8200], array_column($tag['items'], 'uid'));
+        self::assertSame([8201, 8200], array_column($item['tags'], 'uid'));
+    }
+
+    private function preview(string $path): ResponseInterface
+    {
+        $request = (new InternalRequest('http://localhost' . $path))->withAddedHeader('X-TCA-API-Preview', '1');
+
+        return $this->executeFrontendSubRequest($request, (new InternalRequestContext())->withBackendUserId(2)->withWorkspaceId(1));
+    }
+
+    private function registerPreviewResources(): void
+    {
+        $this->registerResource('mms-preview-items', [
+            'general' => [
+                'table'        => 'tx_testpreview_item',
+                'resourceName' => 'mms-preview-items',
+                'resourceType' => 'MmsPreviewItem',
+                'operations'   => ['list', 'show'],
+                'storagePid'   => 1,
+                'preview'      => true,
+            ],
+            'columns' => [
+                'title' => ['groups' => ['list', 'show']],
+                'tags'  => ['groups' => ['list', 'show'], 'embed' => true],
+            ],
+        ]);
+        $this->registerResource('mms-preview-tags', [
+            'general' => [
+                'table'        => 'tx_testpreview_tag',
+                'resourceName' => 'mms-preview-tags',
+                'resourceType' => 'MmsPreviewTag',
+                'operations'   => ['list', 'show'],
+                'storagePid'   => 1,
+                'preview'      => true,
+            ],
+            'columns' => [
+                'title' => ['groups' => ['list', 'show']],
+                'items' => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['title']]],
+            ],
+        ]);
     }
 
     private function registerResources(): void
