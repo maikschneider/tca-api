@@ -39,9 +39,12 @@ while IFS=$'\t' read -r number fork title; do
         git merge --abort
         skipped+=("#$number $title (\`${head:0:7}\`): conflicts in ${conflicts:-unknown files}")
     fi
-done < <(gh pr list --state open --label "$label" --limit 100 \
-    --json number,isCrossRepository,title \
-    --jq 'sort_by(.number)[] | [.number, .isCrossRepository, .title] | @tsv')
+done < <(
+    # Filtered here: `gh pr list --label` queries the search index, which lags behind label events.
+    gh pr list --state open --limit 200 \
+        --json number,isCrossRepository,title,labels \
+        --jq "map(select(any(.labels[]; .name == \"$label\"))) | sort_by(.number)[] | [.number, .isCrossRepository, .title] | @tsv"
+)
 
 result=$(git rev-parse HEAD)
 pushed=false
