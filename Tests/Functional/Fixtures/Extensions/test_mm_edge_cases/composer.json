@@ -1,0 +1,14 @@
+{
+	"name": "maikschneider/tca-api-test-mm-edge-cases",
+	"description": "Functional test fixture: self-referential MM, explicit category select, select on the reverse side of MM",
+	"type": "typo3-cms-extension",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"maikschneider/tca-api": "*"
+	},
+	"extra": {
+		"typo3/cms": {
+			"extension-key": "test_mm_edge_cases"
+		}
+	}
+}
