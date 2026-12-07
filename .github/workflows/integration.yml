@@ -1,0 +1,55 @@
+name: Integration branch
+
+# Rebuilds the throwaway "integration" branch from main plus all open PRs
+# labelled "integration". See CONTRIBUTING.md.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+    types: [ labeled, unlabeled, synchronize, reopened, closed ]
+  workflow_dispatch:
+
+concurrency:
+  group: integration-branch
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  actions: write
+  pull-requests: read
+
+jobs:
+  rebuild:
+    name: Rebuild integration
+    # Fork PRs get a read-only token and are never merged anyway.
+    if: >-
+      github.event_name != 'pull_request'
+      || (github.event.pull_request.head.repo.full_name == github.repository
+      && (github.event.label.name == 'integration'
+      || contains(github.event.pull_request.labels.*.name, 'integration')))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge labelled PRs and push
+        id: rebuild
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: Build/integration.sh --push
+
+      # Pushes made with GITHUB_TOKEN trigger no workflows, so start the tests explicitly.
+      - name: Run tests on integration
+        if: steps.rebuild.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run tests.yml --ref integration

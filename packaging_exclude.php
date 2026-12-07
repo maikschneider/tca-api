@@ -12,6 +12,7 @@ return [
         '.github',
         'bin',
         'build',
+        'Build',
         'config/',
         'Documentation-GENERATED-temp',
         'MEMORY',
