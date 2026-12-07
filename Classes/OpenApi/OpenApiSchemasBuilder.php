@@ -579,8 +579,13 @@ final readonly class OpenApiSchemasBuilder
         }
 
         return array_values(array_map(static function (array $schemas): array {
-            $schemas = array_values(array_unique($schemas, SORT_REGULAR));
-            return \count($schemas) === 1 ? $schemas[0] : ['anyOf' => $schemas];
+            $unique = [];
+            foreach ($schemas as $schema) {
+                if (!\in_array($schema, $unique, true)) {
+                    $unique[] = $schema;
+                }
+            }
+            return \count($unique) === 1 ? $unique[0] : ['anyOf' => $unique];
         }, $byType));
     }
 

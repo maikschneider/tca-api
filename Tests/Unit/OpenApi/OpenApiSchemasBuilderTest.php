@@ -355,6 +355,37 @@ final class OpenApiSchemasBuilderTest extends TestCase
     }
 
     #[Test]
+    public function polymorphicGroupTargetsSharingATypeKeepSchemasThatDifferOnlyInNumericStrings(): void
+    {
+        $GLOBALS['TCA']['test_table'] = [
+            'ctrl' => [],
+            'columns' => [
+                'related' => ['config' => ['type' => 'group', 'allowed' => 'tx_a,tx_b']],
+            ],
+        ];
+        $resources = [$this->makeConfig(['related' => ['groups' => ['list', 'show'], 'embed' => ['depth' => 2]]])];
+        // tx_a and tx_b share the type "Shared"; their records embed a record of type "1" and "01".
+        foreach (['tx_a' => 'tx_one', 'tx_b' => 'tx_zero_one'] as $table => $nested) {
+            $GLOBALS['TCA'][$table] = ['ctrl' => [], 'columns' => ['ref' => ['config' => ['type' => 'select', 'foreign_table' => $nested]]]];
+            $GLOBALS['TCA'][$nested] = ['ctrl' => [], 'columns' => []];
+            $resources[] = ApiDefinition::fromArray([
+                'general' => ['table' => $table, 'resourceName' => $table, 'resourceType' => 'Shared', 'operations' => ['list']],
+                'columns' => ['ref' => ['groups' => ['list', 'show'], 'embed' => true]],
+            ]);
+            $resources[] = ApiDefinition::fromArray([
+                'general' => ['table' => $nested, 'resourceName' => $nested, 'resourceType' => $nested === 'tx_one' ? '1' : '01', 'operations' => ['list']],
+            ]);
+        }
+
+        $items = $this->builder->build($resources)['TestRead']['properties']['related']['items'];
+
+        self::assertSame(
+            ['1', '01'],
+            array_map(static fn (array $schema): string => $schema['properties']['ref']['items']['oneOf'][0]['properties']['@type']['example'], $items['anyOf']),
+        );
+    }
+
+    #[Test]
     public function hasManyWithEmbedAndResourceTypeProducesEmbeddedObjectArray(): void
     {
         $GLOBALS['TCA']['test_table'] = [
