@@ -12,7 +12,8 @@ on:
   pull_request_target:
     branches:
       - main
-    types: [ labeled, unlabeled, synchronize, reopened, closed ]
+    # edited: retargeting a labelled PR to main.
+    types: [ labeled, unlabeled, synchronize, reopened, closed, edited ]
   workflow_dispatch:
 
 concurrency:
