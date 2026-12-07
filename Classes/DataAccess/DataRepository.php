@@ -336,8 +336,10 @@ final class DataRepository
             return [];
         }
 
-        if ($this->previewOverlay->workspaceId() > 0) {
-            return $this->findHasManyByMmInWorkspace($foreignTable, $parentUids, $mmTable, $mmParentKey, $mmForeignKey, $mmConstraints, $language, $parentTable, $mmTableWhere);
+        // MM_table_where judges each MM row, which a join can't single out for a record
+        // linked more than once: those relations read the MM rows first, as a workspace does.
+        if ($this->previewOverlay->workspaceId() > 0 || $mmTableWhere !== '') {
+            return $this->findHasManyByMmLinks($foreignTable, $parentUids, $mmTable, $mmParentKey, $mmForeignKey, $mmConstraints, $language, $parentTable, $mmTableWhere);
         }
 
         $qb = $this->queryBuilder($foreignTable);
@@ -357,9 +359,6 @@ final class DataRepository
 
         foreach ($mmConstraints as $col => $val) {
             $qb->andWhere($qb->expr()->eq('mm.' . $col, $qb->createNamedParameter($val)));
-        }
-        if ($mmTableWhere !== '') {
-            $qb->andWhere(MmTableWhere::joinedClause($qb, $mmTableWhere, $mmTable, 'mm', $mmParentKey, $mmForeignKey, $mmConstraints));
         }
 
         $this->applyLanguageConstraintForTable($qb, $foreignTable, $language, 'f');
@@ -456,7 +455,7 @@ final class DataRepository
             $qb->andWhere($qb->expr()->eq($col, $qb->createNamedParameter($val)));
         }
         if ($mmTableWhere !== '') {
-            $qb->andWhere(MmTableWhere::clause($qb, $mmTableWhere, 'uid_local'));
+            $qb->andWhere(MmTableWhere::clause($qb, $mmTableWhere, $mmTable, 'uid_local'));
         }
 
         $qb->addOrderBy('uid_local')
@@ -607,12 +606,13 @@ final class DataRepository
     }
 
     /**
-     * MM relations as the current workspace sees them, see PreviewOverlay::mmLinks().
+     * MM relations read from the MM rows, as the current workspace sees them, see
+     * PreviewOverlay::mmLinks().
      *
      * @param array<int> $parentUids
      * @return array<int, list<array<string, mixed>>>
      */
-    private function findHasManyByMmInWorkspace(
+    private function findHasManyByMmLinks(
         string $foreignTable,
         array $parentUids,
         string $mmTable,

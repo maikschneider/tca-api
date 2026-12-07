@@ -202,7 +202,7 @@ final class PreviewOverlay
             $qb->andWhere($qb->expr()->eq($col, $qb->createNamedParameter($val)));
         }
         if ($mmTableWhere !== '') {
-            $qb->andWhere(MmTableWhere::clause($qb, $mmTableWhere, $mmParentKey));
+            $qb->andWhere(MmTableWhere::clause($qb, $mmTableWhere, $mmTable, $mmParentKey));
         }
         $rows = $qb->executeQuery()->fetchAllAssociative();
 

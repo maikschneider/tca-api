@@ -21,23 +21,26 @@ final class MmTableWhere
     }
 
     /**
-     * The clause for a query on the MM table alone. Core replaces `###THIS_UID###` with the
-     * uid it reads the relation for, which every row it reads holds in $parentKey, so the
-     * marker becomes that column and one query can read the relations of many records.
+     * The clause for a query on the MM table alone, unaliased. Core replaces `###THIS_UID###`
+     * with the uid it reads the relation for, which every row it reads holds in $parentKey,
+     * so the marker becomes that column and one query can read the relations of many records.
+     * Qualified by the table name, it keeps meaning the read row inside a subquery of the
+     * clause; a quoted marker becomes the column too, as core puts the uid into the literal.
      */
-    public static function clause(QueryBuilder $qb, string $tableWhere, string $parentKey): string
+    public static function clause(QueryBuilder $qb, string $tableWhere, string $mmTable, string $parentKey): string
     {
         return QueryHelper::stripLogicalOperatorPrefix(str_replace(
-            '###THIS_UID###',
-            $qb->quoteIdentifier($parentKey),
+            ["'###THIS_UID###'", '###THIS_UID###'],
+            $qb->quoteIdentifier($mmTable . '.' . $parentKey),
             QueryHelper::quoteDatabaseIdentifiers($qb->getConnection(), $tableWhere),
         ));
     }
 
     /**
-     * The clause for a query that joins the MM table as $alias. It is checked in a subquery on
-     * the MM table alone, so its columns resolve as in core: qualified by the MM table's name,
-     * and unqualified ones the joined table has too.
+     * The clause for a query that joins the MM table as $alias to find which records are
+     * linked: the link counts if one of its MM rows passes. It is checked in a subquery on
+     * the MM table alone, so its columns resolve as in core: qualified by the MM table's
+     * name, and unqualified ones the joined table has too.
      *
      * @param array<string, mixed> $matchFields MM_match_fields, so another field's row of the same pair can't pass
      */
@@ -54,7 +57,7 @@ final class MmTableWhere
         foreach ($matchFields as $column => $value) {
             $conditions[] = sprintf('%s = %s', $qb->quoteIdentifier($column), $qb->quote((string)$value));
         }
-        $conditions[] = '(' . self::clause($qb, $tableWhere, $parentKey) . ')';
+        $conditions[] = '(' . self::clause($qb, $tableWhere, $mmTable, $parentKey) . ')';
 
         return sprintf(
             '%s IN (SELECT %s FROM %s WHERE %s)',

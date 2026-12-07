@@ -58,7 +58,7 @@ final class MmFilter implements FilterInterface, FilterPreResolvableInterface, M
         }
         $tableWhere = (string)$context->option('mm_table_where', '');
         if ($tableWhere !== '') {
-            $parts[] = '(' . MmTableWhere::clause($qb, $tableWhere, $mmForeignKey) . ')';
+            $parts[] = '(' . MmTableWhere::clause($qb, $tableWhere, $mmTable, $mmForeignKey) . ')';
         }
 
         $subSql = sprintf(

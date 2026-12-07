@@ -29,7 +29,10 @@ use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequestCon
  *   Color 3300 → articles_mm_grp (opposite): 8300, 8301 (sorting_foreign 100)
  *   Article 8300 → categories (opposite): 3300, 3301 (sorting_foreign 100; the row of another
  *     field for the same pair passes)
- *   Category 3300 → items (wildcard): article 8300, article 8301 (sorting 100)
+ *   Category 3300 → items (wildcard): article 8300, article 8301 (sorting 100); the clause
+ *     also drops every item of a category with an `other_categories` row (3301)
+ *
+ * The colors' clause quotes the marker, the categories' clause uses it in a subquery.
  */
 final class MmTableWhereTest extends ApiFunctionalTestCase
 {
@@ -147,7 +150,7 @@ final class MmTableWhereTest extends ApiFunctionalTestCase
      * Fixture (MmTableWhere/mm_table_where_preview.csv), workspace 1: item 8401 has the
      * version 8402, whose MM rows replace the live ones.
      *   Item 8400 → tags: 8400, 8401 (sorting 100)
-     *   Item 8401 → tags: 8401, 8400; in the workspace 8400, 8401 (sorting 100)
+     *   Item 8401 → tags: 8401, 8400, 8400 (sorting 100); in the workspace 8400, 8401 (sorting 100)
      *   Tag 8401 → items (opposite): 8400 (sorting 100), 8401; in the workspace 8400
      *     (sorting 100), 8401 (sorting 100)
      */
@@ -165,6 +168,25 @@ final class MmTableWhereTest extends ApiFunctionalTestCase
         self::assertSame([8401], $this->uids($liveTag['items']));
         self::assertSame([8400], $this->uids($item['tags']));
         self::assertSame([], $this->uids($tag['items']));
+    }
+
+    /**
+     * `tags` allows a tag more than once: item 8401 links tag 8400 a second time with
+     * sorting 100, a row the clause excludes although the first link passes.
+     */
+    #[Test]
+    public function repeatedRelationAppliesMmTableWhereLikeCore(): void
+    {
+        $this->importPreviewFixture();
+
+        $item = $this->decodeResponseBody($this->executeApiRequest('/_api/mtw-preview-items/8401'));
+
+        self::assertSame([8401, 8400], $this->uids($item['tags']));
+
+        $fieldConfig = $GLOBALS['TCA']['tx_testpreview_item']['columns']['tags']['config'];
+        $relationHandler = GeneralUtility::makeInstance(RelationHandler::class);
+        $relationHandler->start('', $fieldConfig['foreign_table'], $fieldConfig['MM'], 8401, 'tx_testpreview_item', $fieldConfig);
+        self::assertSame([8401, 8400], array_map(intval(...), array_column($relationHandler->itemArray, 'id')));
     }
 
     /**
