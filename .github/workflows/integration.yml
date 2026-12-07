@@ -7,7 +7,9 @@ on:
   push:
     branches:
       - main
-  pull_request:
+  # Unlike pull_request, this also runs for PRs that conflict with main. It runs the
+  # workflow and script from main and never checks out or executes PR code: PRs are only merged.
+  pull_request_target:
     branches:
       - main
     types: [ labeled, unlabeled, synchronize, reopened, closed ]
@@ -17,7 +19,7 @@ concurrency:
   # The group is joined before the job condition is evaluated: events that skip the job
   # (same condition as below) get a group of their own, so they never cancel a running rebuild.
   group: >-
-    ${{ (github.event_name != 'pull_request'
+    ${{ (github.event_name != 'pull_request_target'
     || (github.event.pull_request.head.repo.full_name == github.repository
     && (github.event.label.name == 'integration'
     || contains(github.event.pull_request.labels.*.name, 'integration'))))
@@ -32,9 +34,9 @@ permissions:
 jobs:
   rebuild:
     name: Rebuild integration
-    # Fork PRs get a read-only token and are never merged anyway.
+    # Fork PRs are never merged, so their code never lands on a branch pushed with a write token.
     if: >-
-      github.event_name != 'pull_request'
+      github.event_name != 'pull_request_target'
       || (github.event.pull_request.head.repo.full_name == github.repository
       && (github.event.label.name == 'integration'
       || contains(github.event.pull_request.labels.*.name, 'integration')))
@@ -55,8 +57,9 @@ jobs:
         run: Build/integration.sh --push
 
       # Pushes made with GITHUB_TOKEN trigger no workflows, so start the tests explicitly.
+      # A manual run always starts them, e.g. after a run was cancelled between push and dispatch.
       - name: Run tests on integration
-        if: steps.rebuild.outputs.pushed == 'true'
+        if: steps.rebuild.outputs.pushed == 'true' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run tests.yml --ref integration
