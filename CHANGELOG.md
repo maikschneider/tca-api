@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **MM relations read from the opposite side follow its order.** Columns with `MM_opposite_field`, such as `type: category` fields, were ordered by the MM table's `sorting` (the order on the owning side) instead of `sorting_foreign`, so `categories` could differ from the order shown in the backend. As in core, the opposite side now uses `sorting_foreign`, for embedded records and IRIs alike, in live and preview reads; the owning side is unchanged. Flush the TCA API cache after updating ([#113](https://github.com/maikschneider/tca-api/issues/113)).
+- **OpenAPI and Hydra describe groups over several tables.** The items of a `type=group` column with several `allowed` tables, and of the reverse side of a polymorphic MM relation such as `sys_category.items`, were described as any IRI or `{"@type", "uid"}` node, and embedded records not at all, so validators and generated clients rejected real responses. Items are now a `oneOf` over the target tables: the IRI of each addressable target with `x-resource` and `pattern`, a node with the target's `@type` where it has no item endpoint, and the embedded records with the columns the serializer sends, told apart by a discriminator on `@type`. Hydra names the targets' classes in `range` (`owl:unionOf`). Single-table groups are unchanged ([#122](https://github.com/maikschneider/tca-api/issues/122)).
 
 ## [2.4.0] - 2026-12-07
 

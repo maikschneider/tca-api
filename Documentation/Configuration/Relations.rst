@@ -212,6 +212,13 @@ An embedded record that has no item endpoint — from an unregistered table, or
 from a resource without the ``show`` operation — carries no ``@id``. It is a
 JSON-LD blank node: an ``@id`` would point at a URL that answers ``404``.
 
+The OpenAPI schema describes each item as a ``oneOf`` over the allowed tables
+(for the reverse side of a polymorphic MM relation, the tables in
+``MM_oppositeUsage``): the IRI of each table's resource with its
+``x-resource``, a ``{"@type", "uid"}`` node for a table without item endpoint,
+and the embedded records, told apart by a discriminator on ``@type``. Hydra
+lists the tables' classes in ``range``.
+
 Bulk preloading is fully supported: collection requests issue one ``SELECT``
 per referenced table regardless of how many parent rows exist, avoiding N+1
 queries.

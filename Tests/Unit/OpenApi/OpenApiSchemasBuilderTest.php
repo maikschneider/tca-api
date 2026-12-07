@@ -308,7 +308,7 @@ final class OpenApiSchemasBuilderTest extends TestCase
     }
 
     #[Test]
-    public function polymorphicGroupProducesIriOrTypedNodeItems(): void
+    public function polymorphicGroupItemsNameTheTypeOfEachTargetWithoutResource(): void
     {
         $GLOBALS['TCA']['test_table'] = [
             'ctrl' => [],
@@ -320,7 +320,11 @@ final class OpenApiSchemasBuilderTest extends TestCase
         $config = $this->makeConfig(['related' => ['groups' => ['list', 'show']]]);
         $items = $this->builder->build([$config])['TestRead']['properties']['related']['items'];
 
-        self::assertSame('iri-reference', $items['oneOf'][0]['format']);
+        self::assertSame(['propertyName' => '@type'], $items['discriminator']);
+        self::assertSame(
+            [['Pages'], ['TtContent']],
+            array_map(static fn (array $node): array => $node['properties']['@type']['enum'], $items['oneOf']),
+        );
         self::assertSame(['@type', 'uid'], $items['oneOf'][1]['required']);
     }
 

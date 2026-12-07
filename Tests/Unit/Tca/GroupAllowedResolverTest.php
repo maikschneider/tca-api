@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\Tests\Unit\Tca;
 
 use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -97,6 +98,30 @@ final class GroupAllowedResolverTest extends TestCase
         ]);
 
         self::assertSame(['pages'], $result);
+    }
+
+    // ── resolvePolymorphicTables ──────────────────────────────────────────
+
+    /** @return array<string, array{array<string, mixed>, list<string>}> */
+    public static function polymorphicTablesProvider(): array
+    {
+        return [
+            'several tables'             => [['type' => 'group', 'allowed' => 'tx_a,tx_b'], ['tx_a', 'tx_b']],
+            'one table'                  => [['type' => 'group', 'allowed' => 'tx_a'], []],
+            'wildcard over one table'    => [['type' => 'group', 'allowed' => '*', 'MM_oppositeUsage' => ['tx_a' => ['categories']]], ['tx_a']],
+            'select over several tables' => [['type' => 'select', 'allowed' => 'tx_a,tx_b'], []],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $fieldConfig
+     * @param list<string>         $expected
+     */
+    #[Test]
+    #[DataProvider('polymorphicTablesProvider')]
+    public function resolvePolymorphicTablesReturnsTheTablesOfGroupsWhoseValuesNameTheirTable(array $fieldConfig, array $expected): void
+    {
+        self::assertSame($expected, (new GroupAllowedResolver())->resolvePolymorphicTables($fieldConfig));
     }
 
     // ── isWildcard ────────────────────────────────────────────────────────
