@@ -136,6 +136,7 @@ final readonly class GroupFieldSerializer
                 $hasOppositeField ? 'uid_local'  : 'uid_foreign',
                 $fieldConfig['MM_match_fields'] ?? [],
                 $language,
+                $config->table,
             );
             $relatedRows = $grouped[$uid] ?? [];
         } else {

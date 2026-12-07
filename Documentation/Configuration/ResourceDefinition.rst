@@ -116,6 +116,10 @@ The ``general`` key defines the basic resource properties:
        resource per site. Sites where the setting is not ``true`` don't serve
        or document the resource. When omitted, every site serves it — see
        :ref:`enabled-setting`.
+   * - ``preview``
+     - ``true`` lets ``list`` and ``show`` answer preview requests: hidden and
+       scheduled records and workspace versions for permitted backend users.
+       Default ``false`` — see :ref:`preview`.
 
 Write mode
 ==========

@@ -291,6 +291,7 @@ final class EmbedPreloader
             $hasOppositeField ? 'uid_local'  : 'uid_foreign',
             $fieldConfig['MM_match_fields'] ?? [],
             $language,
+            $table,
         );
 
         return $this->storeRelatedRows($preloaded, $table, $column, $foreignTable, $parentUids, $grouped);

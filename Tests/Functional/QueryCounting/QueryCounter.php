@@ -16,10 +16,14 @@ final class QueryCounter
 
     private static bool $enabled = false;
 
+    /** @var list<string> */
+    private static array $statements = [];
+
     public static function start(): void
     {
-        self::$count   = 0;
-        self::$enabled = true;
+        self::$count      = 0;
+        self::$statements = [];
+        self::$enabled    = true;
     }
 
     public static function stop(): int
@@ -29,10 +33,21 @@ final class QueryCounter
         return self::$count;
     }
 
-    public static function record(): void
+    /**
+     * The statements recorded since start(), for tests that assert how often one query runs.
+     *
+     * @return list<string>
+     */
+    public static function statements(): array
+    {
+        return self::$statements;
+    }
+
+    public static function record(string $sql = ''): void
     {
         if (self::$enabled) {
             ++self::$count;
+            self::$statements[] = $sql;
         }
     }
 }

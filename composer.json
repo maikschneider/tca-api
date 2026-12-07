@@ -68,6 +68,7 @@
 			"MaikSchneider\\TcaApiTestEvents\\": "Tests/Functional/Fixtures/Extensions/test_events/Classes",
 			"MaikSchneider\\TcaApiTestHideOnWrite\\": "Tests/Functional/Fixtures/Extensions/test_hide_on_write/Classes",
 			"MaikSchneider\\TcaApiTestOpenApiDocument\\": "Tests/Functional/Fixtures/Extensions/test_openapi_document/Classes",
+			"MaikSchneider\\TcaApiTestPreview\\": "Tests/Functional/Fixtures/Extensions/test_preview/Classes",
 			"MaikSchneider\\TcaApi\\Tests\\": "Tests"
 		}
 	},
@@ -89,7 +90,7 @@
 			},
 			"cms-package-dir": "{$vendor-dir}/typo3/cms",
 			"extension-key": "tca_api",
-			"version": "2.3.2",
+			"version": "2.4.0",
 			"web-dir": "public"
 		}
 	},
