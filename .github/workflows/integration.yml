@@ -14,7 +14,14 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: integration-branch
+  # The group is joined before the job condition is evaluated: events that skip the job
+  # (same condition as below) get a group of their own, so they never cancel a running rebuild.
+  group: >-
+    ${{ (github.event_name != 'pull_request'
+    || (github.event.pull_request.head.repo.full_name == github.repository
+    && (github.event.label.name == 'integration'
+    || contains(github.event.pull_request.labels.*.name, 'integration'))))
+    && 'integration-branch' || github.run_id }}
   cancel-in-progress: true
 
 permissions:
