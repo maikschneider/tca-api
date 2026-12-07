@@ -318,6 +318,8 @@ final class DataRepository
      *
      * In a workspace, relations edited there are stored against the parent's version,
      * which needs $parentTable to be found.
+     *
+     * $mmTableWhere is the column's TCA `MM_table_where`.
      */
     public function findHasManyByMM(
         string $foreignTable,
@@ -328,13 +330,14 @@ final class DataRepository
         array $mmConstraints = [],
         ?SiteLanguage $language = null,
         ?string $parentTable = null,
+        string $mmTableWhere = '',
     ): array {
         if ($parentUids === []) {
             return [];
         }
 
         if ($this->previewOverlay->workspaceId() > 0) {
-            return $this->findHasManyByMmInWorkspace($foreignTable, $parentUids, $mmTable, $mmParentKey, $mmForeignKey, $mmConstraints, $language, $parentTable);
+            return $this->findHasManyByMmInWorkspace($foreignTable, $parentUids, $mmTable, $mmParentKey, $mmForeignKey, $mmConstraints, $language, $parentTable, $mmTableWhere);
         }
 
         $qb = $this->queryBuilder($foreignTable);
@@ -354,6 +357,9 @@ final class DataRepository
 
         foreach ($mmConstraints as $col => $val) {
             $qb->andWhere($qb->expr()->eq('mm.' . $col, $qb->createNamedParameter($val)));
+        }
+        if ($mmTableWhere !== '') {
+            $qb->andWhere(MmTableWhere::joinedClause($qb, $mmTableWhere, $mmTable, 'mm', $mmParentKey, $mmForeignKey, $mmConstraints));
         }
 
         $this->applyLanguageConstraintForTable($qb, $foreignTable, $language, 'f');
@@ -404,6 +410,7 @@ final class DataRepository
      * @param list<int>                   $parentUids
      * @param array<string, list<string>> $oppositeUsage     tablename => [fieldnames]
      * @param array<string, scalar>       $extraConstraints  applied as `mm.col = val`
+     * @param string                      $mmTableWhere      the column's TCA `MM_table_where`
      * @return array<int, list<array{table: string, uid: int}>>
      */
     public function findReverseMmRelations(
@@ -411,6 +418,7 @@ final class DataRepository
         string $mmTable,
         array $oppositeUsage,
         array $extraConstraints = [],
+        string $mmTableWhere = '',
     ): array {
         if ($parentUids === [] || $oppositeUsage === []) {
             return [];
@@ -446,6 +454,9 @@ final class DataRepository
 
         foreach ($extraConstraints as $col => $val) {
             $qb->andWhere($qb->expr()->eq($col, $qb->createNamedParameter($val)));
+        }
+        if ($mmTableWhere !== '') {
+            $qb->andWhere(MmTableWhere::clause($qb, $mmTableWhere, 'uid_local'));
         }
 
         $qb->addOrderBy('uid_local')
@@ -610,8 +621,9 @@ final class DataRepository
         array $mmConstraints,
         ?SiteLanguage $language,
         ?string $parentTable,
+        string $mmTableWhere,
     ): array {
-        $links = $this->previewOverlay->mmLinks($foreignTable, $parentUids, $mmTable, $mmParentKey, $mmForeignKey, $mmConstraints, $parentTable);
+        $links = $this->previewOverlay->mmLinks($foreignTable, $parentUids, $mmTable, $mmParentKey, $mmForeignKey, $mmConstraints, $parentTable, $mmTableWhere);
         $rows = $this->findByIdsWithOverlay($foreignTable, array_values(array_unique(array_column($links, 1))), $language);
 
         $grouped = [];

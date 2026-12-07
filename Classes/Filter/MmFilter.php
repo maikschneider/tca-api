@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MaikSchneider\TcaApi\Filter;
 
+use MaikSchneider\TcaApi\DataAccess\MmTableWhere;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
 use TYPO3\CMS\Core\Schema\TcaSchemaFactory;
@@ -54,6 +55,10 @@ final class MmFilter implements FilterInterface, FilterPreResolvableInterface, M
         $parts = [$this->relatedUidConstraint($qb, $mmLocalKey, $uids)];
         foreach ($context->option('mm_constraints', []) as $col => $val) {
             $parts[] = sprintf('%s = %s', $qb->quoteIdentifier($col), $qb->createNamedParameter($val));
+        }
+        $tableWhere = (string)$context->option('mm_table_where', '');
+        if ($tableWhere !== '') {
+            $parts[] = '(' . MmTableWhere::clause($qb, $tableWhere, $mmForeignKey) . ')';
         }
 
         $subSql = sprintf(
@@ -159,6 +164,7 @@ final class MmFilter implements FilterInterface, FilterPreResolvableInterface, M
             'mm_local_key'   => $hasOppositeField ? 'uid_local' : 'uid_foreign',
             'mm_foreign_key' => $hasOppositeField ? 'uid_foreign' : 'uid_local',
             'mm_constraints' => $config['MM_match_fields'] ?? [],
+            'mm_table_where' => MmTableWhere::of($config),
         ]);
     }
 
@@ -195,6 +201,7 @@ final class MmFilter implements FilterInterface, FilterPreResolvableInterface, M
             'mm_local_key'   => $hasOppositeField ? 'uid_local' : 'uid_foreign',
             'mm_foreign_key' => $hasOppositeField ? 'uid_foreign' : 'uid_local',
             'mm_constraints' => $config['MM_match_fields'] ?? [],
+            'mm_table_where' => MmTableWhere::of($config),
         ]);
     }
 }

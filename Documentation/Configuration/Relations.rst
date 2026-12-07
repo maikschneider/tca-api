@@ -310,3 +310,9 @@ Supported relation types
    * - ``type=group`` + ``MM``
      - Column holds count, relations in MM → IRI strings
      - Yes
+
+MM relations read the MM table as core's ``RelationHandler`` does:
+``MM_match_fields`` and ``MM_table_where`` select the rows, with
+``###THIS_UID###`` standing for the record the relation is read for. This
+applies to embedded records and IRIs, relation-path filters, ``MmFilter`` and
+preview reads, on the owning and the opposite side.

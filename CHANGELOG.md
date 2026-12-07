@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **MM relations read from the opposite side follow its order.** Columns with `MM_opposite_field`, such as `type: category` fields, were ordered by the MM table's `sorting` (the order on the owning side) instead of `sorting_foreign`, so `categories` could differ from the order shown in the backend. As in core, the opposite side now uses `sorting_foreign`, for embedded records and IRIs alike, in live and preview reads; the owning side is unchanged. Flush the TCA API cache after updating ([#113](https://github.com/maikschneider/tca-api/issues/113)).
+- **MM relations apply `MM_table_where`.** MM reads ignored the column's `MM_table_where`, so a relation returned, and relation-path filters and `MmFilter` matched, MM rows the clause excludes in the backend. As in core's `RelationHandler`, the clause now constrains every MM read, with `{#identifier}` quoting and `###THIS_UID###` as the record the relation is read for: embedded records and IRIs on the owning and the opposite side, wildcard `MM_oppositeUsage` columns, filters and preview reads. Columns without the option are unchanged. Flush the TCA API cache after updating ([#114](https://github.com/maikschneider/tca-api/issues/114)).
 
 ## [2.4.0] - 2026-12-07
 

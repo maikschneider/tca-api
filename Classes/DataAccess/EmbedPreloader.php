@@ -260,6 +260,7 @@ final class EmbedPreloader
             $fieldConfig['MM'],
             $oppositeUsage,
             $fieldConfig['MM_match_fields'] ?? [],
+            MmTableWhere::of($fieldConfig),
         );
 
         $children = [];
@@ -292,6 +293,7 @@ final class EmbedPreloader
             $fieldConfig['MM_match_fields'] ?? [],
             $language,
             $table,
+            MmTableWhere::of($fieldConfig),
         );
 
         return $this->storeRelatedRows($preloaded, $table, $column, $foreignTable, $parentUids, $grouped);
