@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-07
+
 ### Added
 
 - **Preview reads: hidden, scheduled and workspace records for backend users.** A resource with `general.preview` answers `list` and `show` requests that send `X-TCA-API-Preview: 1` like core's frontend preview: hidden records and records outside their time window are included, and records, translations, inline children, MM relations and file references are overlaid with the versions of the backend user's workspace, with counts and pagination following the overlaid result. Frontend user groups stay enforced. The caller must be a backend user with read access to the table and the storage pages (admins only for resources without storage pages); records of a table or page the user may not read keep their live state, also related ones and in reads through `DataRepository`. An API key bound to a backend user also needs the new scope `{resource}:preview`. Anyone else gets `403`; CORS preflights allow the header. Each record carries an optional `previewState` (`hidden`, `starttime`, `endtime`, `versionState`), and preview responses never read or write the response cache. Requests without the option or the header don't preview; for the change of the live output see below ([#340](https://github.com/maikschneider/tca-api/issues/340)).
