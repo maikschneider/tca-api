@@ -555,12 +555,33 @@ final readonly class OpenApiSchemasBuilder
             }
         }
 
+        $nodes = self::groupByType($nodes);
         if (\count($nodes) > 1) {
             $nodes = [['oneOf' => $nodes, 'discriminator' => ['propertyName' => '@type']]];
         }
         $branches = [...$iris, ...$nodes];
 
         return \count($branches) === 1 ? $branches[0] : ['oneOf' => $branches];
+    }
+
+    /**
+     * One schema per "@type": targets may share a resourceType, and their records
+     * cannot be told apart then, so their schemas combine with anyOf.
+     *
+     * @param list<array<string, mixed>> $nodes
+     * @return list<array<string, mixed>>
+     */
+    private static function groupByType(array $nodes): array
+    {
+        $byType = [];
+        foreach ($nodes as $node) {
+            $byType[$node['properties']['@type']['enum'][0]][] = $node;
+        }
+
+        return array_values(array_map(static function (array $schemas): array {
+            $schemas = array_values(array_unique($schemas, SORT_REGULAR));
+            return \count($schemas) === 1 ? $schemas[0] : ['anyOf' => $schemas];
+        }, $byType));
     }
 
     /**

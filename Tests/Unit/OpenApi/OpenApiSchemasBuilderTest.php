@@ -329,6 +329,32 @@ final class OpenApiSchemasBuilderTest extends TestCase
     }
 
     #[Test]
+    public function polymorphicGroupTargetsSharingATypeYieldOneNode(): void
+    {
+        $GLOBALS['TCA']['test_table'] = [
+            'ctrl' => [],
+            'columns' => [
+                'related' => ['config' => ['type' => 'group', 'allowed' => 'pages,tt_content']],
+            ],
+        ];
+        $shared = static fn (string $table, string $name): ApiDefinition => ApiDefinition::fromArray([
+            'general' => ['table' => $table, 'resourceName' => $name, 'resourceType' => 'Shared', 'operations' => ['list']],
+        ]);
+
+        $config = $this->makeConfig(['related' => ['groups' => ['list', 'show']]]);
+        $items = $this->builder->build([$config, $shared('pages', 'shared-pages'), $shared('tt_content', 'shared-content')])['TestRead']['properties']['related']['items'];
+
+        self::assertSame(
+            [
+                'type'       => 'object',
+                'properties' => ['@type' => ['type' => 'string', 'enum' => ['Shared']], 'uid' => ['type' => 'integer']],
+                'required'   => ['@type', 'uid'],
+            ],
+            $items,
+        );
+    }
+
+    #[Test]
     public function hasManyWithEmbedAndResourceTypeProducesEmbeddedObjectArray(): void
     {
         $GLOBALS['TCA']['test_table'] = [

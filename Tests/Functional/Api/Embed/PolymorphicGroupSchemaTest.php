@@ -113,6 +113,27 @@ final class PolymorphicGroupSchemaTest extends ApiFunctionalTestCase
         $this->fetchCollection();
     }
 
+    public function testEmbeddedTargetsSharingATypeMatchTheSchema(): void
+    {
+        $this->registerResource('pg-notes', [
+            'general' => ['table' => self::NOTE_TABLE, 'resourceName' => 'pg-notes', 'resourceType' => 'Color'],
+            'columns' => ['title' => ['groups' => ['list', 'show']]],
+        ]);
+        // A color embeds without columns, so it fits the embedded note as well.
+        $this->registerArticleResource(['embed' => ['columns' => ['title']]]);
+
+        $items = $this->fetchArticle(200)['related_items'];
+        self::assertSame(['@type' => 'Color', '@id' => '/_api/colors/1', 'uid' => 1], $items[1]);
+        self::assertSame(['@type' => 'Color', '@id' => '/_api/pg-notes/1', 'uid' => 1, 'title' => 'Note A'], $items[2]);
+        $this->fetchCollection();
+
+        $embedded = $this->articleSchema()['properties']['related_items']['items']['oneOf'][1]['oneOf'];
+        self::assertSame(
+            [['Color'], ['Color']],
+            array_map(static fn (array $branch): array => $branch['properties']['@type']['enum'], $embedded[1]['anyOf']),
+        );
+    }
+
     public function testHydraNamesEveryTarget(): void
     {
         $this->registerArticleResource();
