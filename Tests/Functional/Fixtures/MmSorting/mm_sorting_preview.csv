@@ -1,0 +1,15 @@
+"tx_testpreview_item"
+,"uid","pid","title","sorting","t3ver_oid","t3ver_wsid","t3ver_state","deleted"
+,8200,1,"MM Sorting Item A",1,0,0,0,0
+,8201,1,"MM Sorting Item B",2,0,0,0,0
+,8202,1,"MM Sorting Item B in workspace",2,8201,1,0,0
+"tx_testpreview_tag"
+,"uid","pid","title","hidden","t3ver_oid","t3ver_wsid","t3ver_state","deleted"
+,8200,1,"MM Sorting Tag A",0,0,0,0,0
+,8201,1,"MM Sorting Tag B",0,0,0,0,0
+"tx_testpreview_item_tag_mm"
+,"uid_local","uid_foreign","sorting","sorting_foreign"
+,8200,8200,1,2
+,8201,8200,1,3
+,8202,8200,2,1
+,8202,8201,1,5
