@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Single-table group relations read table-prefixed values.** A `type=group` field with one allowed table and `prepend_tname` stores `pages_23` instead of `23`; tca-api cast such values to `0`, so the relation was empty, or `null` for a `manyToOne` group. As in core's `RelationHandler`, both formats now resolve to the same record, embedded and as IRI, with and without preload; entries naming another table or no positive uid are skipped. UID lists of `select` fields are read the same way; multi-table groups and MM relations are unchanged. Flush the TCA API cache after updating ([#239](https://github.com/maikschneider/tca-api/issues/239)).
 - **MM relations read from the opposite side follow its order.** Columns with `MM_opposite_field`, such as `type: category` fields, were ordered by the MM table's `sorting` (the order on the owning side) instead of `sorting_foreign`, so `categories` could differ from the order shown in the backend. As in core, the opposite side now uses `sorting_foreign`, for embedded records and IRIs alike, in live and preview reads; the owning side is unchanged. Flush the TCA API cache after updating ([#113](https://github.com/maikschneider/tca-api/issues/113)).
 
 ## [2.4.0] - 2026-12-07

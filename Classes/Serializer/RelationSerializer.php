@@ -142,10 +142,10 @@ final class RelationSerializer
         string $apiPrefix,
         ResourceSerializer $serializer,
     ): mixed {
-        $fkValue      = (int)($row[$column] ?? 0);
         $foreignTable = self::hasOneForeignTable($fieldObj->getConfiguration());
+        $fkValue      = $foreignTable !== null ? UidListParser::parse((string)($row[$column] ?? ''), $foreignTable)[0] ?? 0 : 0;
 
-        if ($fkValue <= 0 || $foreignTable === null) {
+        if ($fkValue === 0) {
             return null;
         }
 
@@ -330,7 +330,7 @@ final class RelationSerializer
         }
 
         // UID list stored in parent row's own column (no MM, no foreign_field).
-        $uids = GeneralUtility::intExplode(',', (string)($row[$column] ?? ''), true);
+        $uids = UidListParser::parse((string)($row[$column] ?? ''), $foreignTable);
         return $uids !== []
             ? UidListParser::mapToRows($uids, $this->dataRepository->findByIdsWithOverlay($foreignTable, $uids, $language))
             : [];

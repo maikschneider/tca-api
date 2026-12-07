@@ -9,6 +9,7 @@ use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
 use MaikSchneider\TcaApi\Registry\ApiRegistry;
 use MaikSchneider\TcaApi\Serializer\RelationSerializer;
 use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
+use MaikSchneider\TcaApi\Utility\UidListParser;
 use TYPO3\CMS\Core\Schema\Field\FileFieldType;
 use TYPO3\CMS\Core\Schema\Field\GroupFieldType;
 use TYPO3\CMS\Core\Schema\Field\RelationalFieldTypeInterface;
@@ -348,7 +349,7 @@ final class EmbedPreloader
         $children = [];
         foreach ($rows as $row) {
             $parentUid = (int)$row['uid'];
-            $uids      = GeneralUtility::intExplode(',', (string)($row[$column] ?? ''), true);
+            $uids      = UidListParser::parse((string)($row[$column] ?? ''), $foreignTable);
 
             $preloaded['relations'][$table][$column][$parentUid] = $uids;
             foreach ($uids as $uid) {

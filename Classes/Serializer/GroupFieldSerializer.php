@@ -140,7 +140,7 @@ final readonly class GroupFieldSerializer
             );
             $relatedRows = $grouped[$uid] ?? [];
         } else {
-            $uids        = GeneralUtility::intExplode(',', (string)($row[$column] ?? ''), true);
+            $uids        = UidListParser::parse((string)($row[$column] ?? ''), $foreignTable);
             $relatedRows = $uids !== []
                 ? UidListParser::mapToRows($uids, $this->dataRepository->findByIdsWithOverlay($foreignTable, $uids, $language))
                 : [];
