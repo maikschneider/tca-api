@@ -9,10 +9,9 @@ on:
       - main
   # Unlike pull_request, this also runs for PRs that conflict with main. It runs the
   # workflow and script from main and never checks out or executes PR code: PRs are only merged.
+  # No branches filter: it only sees the new base, so a PR retargeted away from main would
+  # never trigger the rebuild that removes it. The job condition filters by base instead.
   pull_request_target:
-    branches:
-      - main
-    # edited: retargeting a labelled PR to main.
     types: [ labeled, unlabeled, synchronize, reopened, closed, edited ]
   workflow_dispatch:
 
@@ -23,7 +22,11 @@ concurrency:
     ${{ (github.event_name != 'pull_request_target'
     || (github.event.pull_request.head.repo.full_name == github.repository
     && (github.event.label.name == 'integration'
-    || contains(github.event.pull_request.labels.*.name, 'integration'))))
+    || contains(github.event.pull_request.labels.*.name, 'integration'))
+    && (github.event.action == 'edited'
+    && (github.event.changes.base.ref.from == 'main'
+    || (github.event.changes.base.ref.from && github.event.pull_request.base.ref == 'main'))
+    || (github.event.action != 'edited' && github.event.pull_request.base.ref == 'main'))))
     && 'integration-branch' || github.run_id }}
   cancel-in-progress: true
 
@@ -36,11 +39,16 @@ jobs:
   rebuild:
     name: Rebuild integration
     # Fork PRs are never merged, so their code never lands on a branch pushed with a write token.
+    # PR events count when the PR targets main, or for edits, when its base changed to or from main.
     if: >-
       github.event_name != 'pull_request_target'
       || (github.event.pull_request.head.repo.full_name == github.repository
       && (github.event.label.name == 'integration'
-      || contains(github.event.pull_request.labels.*.name, 'integration')))
+      || contains(github.event.pull_request.labels.*.name, 'integration'))
+      && (github.event.action == 'edited'
+      && (github.event.changes.base.ref.from == 'main'
+      || (github.event.changes.base.ref.from && github.event.pull_request.base.ref == 'main'))
+      || (github.event.action != 'edited' && github.event.pull_request.base.ref == 'main')))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
