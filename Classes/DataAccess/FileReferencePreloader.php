@@ -11,10 +11,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
-use TYPO3\CMS\Core\Database\Query\Restriction\FrontendRestrictionContainer;
 use TYPO3\CMS\Core\Database\Query\Restriction\RootLevelRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\WorkspaceRestriction;
-use TYPO3\CMS\Core\Domain\Repository\PageRepository;
 use TYPO3\CMS\Core\Http\ApplicationType;
 use TYPO3\CMS\Core\Resource\Event\EnrichFileMetaDataEvent;
 use TYPO3\CMS\Core\Resource\Exception\ResourceDoesNotExistException;
@@ -56,6 +54,7 @@ final class FileReferencePreloader
         private readonly TcaSchemaFactory $schemaFactory,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly Context $context,
+        private readonly PreviewOverlay $previewOverlay,
     ) {
     }
 
@@ -128,25 +127,17 @@ final class FileReferencePreloader
      * Applies the workspace overlay ResourceFactory would apply when it loads a
      * reference row itself (PageRepository::checkRecord), so a workspace preview
      * sees the versioned title, crop and sorting rather than the live values.
-     * Rows deleted in the workspace drop out. A no-op in the live workspace.
+     * Rows deleted in the workspace drop out. A no-op in the live workspace. In a
+     * preview, references the user may not read in the backend keep their live state.
      *
      * @param  list<array<string, mixed>> $referenceRows
      * @return list<array<string, mixed>>
      */
     private function overlayWorkspaceVersions(array $referenceRows): array
     {
-        if ((int)$this->context->getPropertyFromAspect('workspace', 'id', 0) <= 0) {
-            return $referenceRows;
-        }
-
-        $pageRepository = GeneralUtility::makeInstance(PageRepository::class);
-
-        $overlaid = [];
-        foreach ($referenceRows as $row) {
-            $pageRepository->versionOL('sys_file_reference', $row);
-            if (\is_array($row)) {
-                $overlaid[] = $row;
-            }
+        $overlaid = $this->previewOverlay->rows('sys_file_reference', $referenceRows, false);
+        if ($this->previewOverlay->workspaceId() <= 0) {
+            return $overlaid;
         }
 
         // The overlay can change sorting_foreign, which the query already applied.
@@ -163,7 +154,7 @@ final class FileReferencePreloader
     private function fetchReferenceRows(string $table, array $columns, array $parentUids): array
     {
         $qb = $this->connectionPool->getQueryBuilderForTable('sys_file_reference');
-        $qb->setRestrictions(GeneralUtility::makeInstance(FrontendRestrictionContainer::class));
+        $qb->setRestrictions($this->previewOverlay->restrictions('sys_file_reference'));
 
         return $qb->select('*')
             ->from('sys_file_reference')

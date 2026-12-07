@@ -49,6 +49,8 @@ final readonly class ApiDefinition
      * @param array<string, array<string, ColumnDefinition>>|null $resolvedTypeColumnMaps precomputed columnMap() per record type
      * @param string|null                     $enabledSetting  boolean site setting that enables the resource on a site;
      *                                                          null = enabled on every site
+     * @param bool                            $preview         whether list and show answer preview requests
+     *                                                          (hidden, scheduled and workspace records)
      */
     public function __construct(
         public readonly string $table,
@@ -84,6 +86,7 @@ final readonly class ApiDefinition
         public readonly bool $itemEndpointRemoved = false,
         public readonly bool $embedOnly = false,
         public readonly ?string $enabledSetting = null,
+        public readonly bool $preview = false,
     ) {
     }
 
@@ -634,6 +637,7 @@ final readonly class ApiDefinition
             storagePidSetting:      $storagePidSetting,
             embedOnly:              ($general['operations'] ?? null) === [] && $generalType !== 'userinfo',
             enabledSetting:         self::resolveEnabledSetting($general['enabledSetting'] ?? null, $label),
+            preview:                self::resolvePreview($general['preview'] ?? false, $label),
         );
     }
 
@@ -993,6 +997,15 @@ final readonly class ApiDefinition
                 'TcaApi config for "%s": general.enabledSetting must be the name of a site setting, e.g. "myext.enabled".',
                 $label,
             ));
+        }
+
+        return $raw;
+    }
+
+    private static function resolvePreview(mixed $raw, string $label): bool
+    {
+        if (!\is_bool($raw)) {
+            throw new \InvalidArgumentException(sprintf('TcaApi config for "%s": general.preview must be a boolean.', $label));
         }
 
         return $raw;

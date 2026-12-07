@@ -13,13 +13,13 @@ use MaikSchneider\TcaApi\Filter\FilterInterface;
 use Symfony\Component\DependencyInjection\Attribute\TaggedIterator;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Database\Query\Expression\CompositeExpression;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
-use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\EndTimeRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\FrontendGroupRestriction;
+use TYPO3\CMS\Core\Database\Query\Restriction\HiddenRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\StartTimeRestriction;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
-use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 final class DataRepository
 {
@@ -33,6 +33,7 @@ final class DataRepository
         private readonly ConnectionPool $connectionPool,
         #[TaggedIterator('tca_api.filter')]
         private readonly iterable $filterHandlers,
+        private readonly PreviewOverlay $previewOverlay,
     ) {
     }
 
@@ -55,7 +56,7 @@ final class DataRepository
             ->fetchAllAssociative();
 
         $indexed = [];
-        foreach ($rows as $row) {
+        foreach ($this->previewOverlay->rows($table, $rows, false) as $row) {
             $indexed[(int)$row['uid']] = $row;
         }
 
@@ -91,7 +92,7 @@ final class DataRepository
 
         $this->applyLanguageConstraintForTable($qb, $table, $language);
 
-        $rows = $qb->executeQuery()->fetchAllAssociative();
+        $rows = $this->previewOverlay->rows($table, $qb->executeQuery()->fetchAllAssociative(), false);
 
         if ($language !== null && $language->getLanguageId() !== 0 && $rows !== []) {
             $rows = $this->applyLanguageOverlayForTable($rows, $table, $language);
@@ -106,8 +107,9 @@ final class DataRepository
     }
 
     /**
-     * @param bool $ignoreEnableFields Also return a hidden or scheduled record (enable fields
-     *                                 hidden, starttime, endtime); deleted records stay excluded.
+     * @param bool $ignoreEnableFields Also return a hidden, scheduled or group-restricted record (enable
+     *                                 fields hidden, starttime, endtime, fe_group); deleted and
+     *                                 workspace records stay excluded.
      *                                 Used to read a record back after a write, which may hide it.
      * @param bool $ignoreFrontendGroups Also return a record restricted to frontend user groups
      *                                   the request's user is not a member of. Used to find the
@@ -115,9 +117,15 @@ final class DataRepository
      */
     public function findById(string $table, int $uid, ApiDefinition $config, ?SiteLanguage $language = null, bool $ignoreEnableFields = false, bool $ignoreFrontendGroups = false): ?array
     {
+        $inWorkspace = $this->previewOverlay->workspaceId() > 0;
+        $overlaid = $inWorkspace || $this->previewOverlay->isPreview();
         $qb = $this->queryBuilder($table);
         if ($ignoreEnableFields) {
-            $qb->getRestrictions()->removeAll()->add(new DeletedRestriction());
+            $qb->getRestrictions()
+                ->removeByType(HiddenRestriction::class)
+                ->removeByType(StartTimeRestriction::class)
+                ->removeByType(EndTimeRestriction::class)
+                ->removeByType(FrontendGroupRestriction::class);
         }
         if ($ignoreFrontendGroups) {
             $qb->getRestrictions()->removeByType(FrontendGroupRestriction::class);
@@ -128,8 +136,11 @@ final class DataRepository
                 $qb->expr()->eq('uid', $qb->createNamedParameter($uid))
             );
 
-        $this->applyPidConstraint($qb, $config);
-        $this->applyRecordTypeConstraint($qb, $config);
+        // A version may move the record or change its type: the live row doesn't decide.
+        if (!$inWorkspace) {
+            $this->applyPidConstraint($qb, $config);
+            $this->applyRecordTypeConstraint($qb, $config);
+        }
         $this->applyLanguageConstraint($qb, $config, $language);
 
         $row = $qb->executeQuery()->fetchAssociative();
@@ -137,25 +148,61 @@ final class DataRepository
             return null;
         }
 
+        if ($overlaid) {
+            $row = $this->previewOverlay->rows($table, [$row], false)[0] ?? null;
+            // A move pointer's uid is not the record's: the overlay returns the live uid.
+            if ($row === null || (int)$row['uid'] !== $uid || !$this->isInScope($row, $config)) {
+                return null;
+            }
+        }
+
         return $this->applyLanguageOverlay([$row], $config, $language)[0] ?? null;
+    }
+
+    /**
+     * One page of the collection and the total of matching records. Where the page is cut
+     * after the overlay (see pagesAfterOverlay()), both come from one read of the matches.
+     *
+     * @return array{array<int, array<string, mixed>>, int}
+     */
+    public function findCollectionWithTotal(string $table, array $constraints, int $limit, int $offset, array $order, ApiDefinition $config, ?SiteLanguage $language = null): array
+    {
+        if (!$this->pagesAfterOverlay($table)) {
+            $total = $this->count($table, $constraints, $config, $language);
+
+            return [$this->findCollection($table, $constraints, $limit, $offset, $order, $config, $language), $total];
+        }
+
+        $matches = $this->findCollection($table, $constraints, 0, 0, $order, $config, $language);
+
+        return [\array_slice($matches, $offset, $limit > 0 ? $limit : null), \count($matches)];
     }
 
     public function findCollection(string $table, array $constraints, int $limit, int $offset, array $order, ApiDefinition $config, ?SiteLanguage $language = null): array
     {
+        $inWorkspace = $this->previewOverlay->workspaceId() > 0;
         $qb = $this->queryBuilder($table);
         $qb->select('t.*')
             ->from($table, 't');
 
         $this->applyPidConstraint($qb, $config, 't');
-        $this->applyRecordTypeConstraint($qb, $config, 't');
+        // A version may change the record type: the overlaid row decides, see below.
+        if (!$inWorkspace) {
+            $this->applyRecordTypeConstraint($qb, $config, 't');
+        }
         $this->applyLanguageConstraint($qb, $config, $language, 't');
 
         foreach ($constraints as [$filterClass, $context]) {
             $this->resolveFilter($filterClass)->apply($qb, $context);
         }
+        $this->previewOverlay->restrictToReadablePages($qb, $table, 't');
 
         foreach ($order as $column => $direction) {
             $qb->addOrderBy($column, $direction);
+        }
+
+        if ($this->pagesAfterOverlay($table)) {
+            return \array_slice($this->overlaidMatches($qb, $table, $config, $language), $offset, $limit > 0 ? $limit : null);
         }
 
         if ($limit > 0) {
@@ -170,6 +217,10 @@ final class DataRepository
 
     public function count(string $table, array $constraints, ApiDefinition $config, ?SiteLanguage $language = null): int
     {
+        if ($this->pagesAfterOverlay($table)) {
+            return \count($this->findCollection($table, $constraints, 0, 0, [], $config, $language));
+        }
+
         $qb = $this->queryBuilder($table);
         if ($this->needsStrictLanguageCount($config, $language)) {
             // Strict mode counts via applyLanguageOverlay, which needs the languageField
@@ -188,6 +239,7 @@ final class DataRepository
         foreach ($constraints as [$filterClass, $context]) {
             $this->resolveFilter($filterClass)->apply($qb, $context);
         }
+        $this->previewOverlay->restrictToReadablePages($qb, $table, 't');
 
         if ($this->needsStrictLanguageCount($config, $language)) {
             return \count($this->applyLanguageOverlay($qb->executeQuery()->fetchAllAssociative(), $config, $language));
@@ -262,6 +314,9 @@ final class DataRepository
      *
      * When $language is provided, only default-language (sys_language_uid IN (0,-1)) rows
      * are fetched and language overlay is applied to the result set.
+     *
+     * In a workspace, relations edited there are stored against the parent's version,
+     * which needs $parentTable to be found.
      */
     public function findHasManyByMM(
         string $foreignTable,
@@ -271,9 +326,14 @@ final class DataRepository
         string $mmForeignKey,
         array $mmConstraints = [],
         ?SiteLanguage $language = null,
+        ?string $parentTable = null,
     ): array {
         if ($parentUids === []) {
             return [];
+        }
+
+        if ($this->previewOverlay->workspaceId() > 0) {
+            return $this->findHasManyByMmInWorkspace($foreignTable, $parentUids, $mmTable, $mmParentKey, $mmForeignKey, $mmConstraints, $language, $parentTable);
         }
 
         $qb = $this->queryBuilder($foreignTable);
@@ -297,7 +357,8 @@ final class DataRepository
 
         $this->applyLanguageConstraintForTable($qb, $foreignTable, $language, 'f');
 
-        $rows = $qb->executeQuery()->fetchAllAssociative();
+        // In a preview, records the user may not read in the backend keep their live state.
+        $rows = $this->previewOverlay->rows($foreignTable, $qb->executeQuery()->fetchAllAssociative(), false);
 
         $grouped = [];
         foreach ($rows as $row) {
@@ -413,6 +474,9 @@ final class DataRepository
      *
      * When $language is provided, only default-language (sys_language_uid IN (0,-1)) rows
      * are fetched and language overlay is applied to the result set.
+     *
+     * In a workspace a version may hand a record to another parent, so the parent and
+     * the discriminators are read from the overlaid rows.
      */
     public function findHasManyByForeignField(
         string $foreignTable,
@@ -427,31 +491,44 @@ final class DataRepository
             return [];
         }
 
-        $qb = $this->queryBuilder($foreignTable);
-        $qb->select('*')
-            ->from($foreignTable)
-            ->where($qb->expr()->in(
+        $matchFields = $foreignMatchFields;
+        if ($foreignTableField !== null && $parentTable !== null) {
+            $matchFields[$foreignTableField] = $parentTable;
+        }
+        $membership = static function (QueryBuilder $qb) use ($foreignField, $parentUids, $matchFields): CompositeExpression {
+            $constraints = [$qb->expr()->in(
                 $foreignField,
                 array_map(fn (int $uid) => $qb->createNamedParameter($uid), $parentUids),
-            ));
+            )];
+            foreach ($matchFields as $matchField => $matchValue) {
+                $constraints[] = $qb->expr()->eq($matchField, $qb->createNamedParameter($matchValue));
+            }
 
-        if ($foreignTableField !== null && $parentTable !== null) {
-            $qb->andWhere($qb->expr()->eq(
-                $foreignTableField,
-                $qb->createNamedParameter($parentTable),
-            ));
-        }
+            return $qb->expr()->and(...$constraints);
+        };
 
-        foreach ($foreignMatchFields as $matchField => $matchValue) {
-            $qb->andWhere($qb->expr()->eq(
-                $matchField,
-                $qb->createNamedParameter($matchValue),
-            ));
+        $qb = $this->queryBuilder($foreignTable);
+        $condition = $membership($qb);
+        $movedIn = $this->previewOverlay->versionedLiveUids($foreignTable, static fn (QueryBuilder $versions) => $versions->andWhere($membership($versions)));
+        if ($movedIn !== []) {
+            $condition = $qb->expr()->or($condition, $qb->expr()->in('uid', $qb->createNamedParameter($movedIn, Connection::PARAM_INT_ARRAY)));
         }
+        $qb->select('*')->from($foreignTable)->where($condition);
 
         $this->applyLanguageConstraintForTable($qb, $foreignTable, $language);
 
-        $rows = $qb->executeQuery()->fetchAllAssociative();
+        $rows = $this->previewOverlay->rows($foreignTable, $qb->executeQuery()->fetchAllAssociative(), true);
+        if ($this->previewOverlay->workspaceId() > 0) {
+            $rows = array_filter($rows, static function (array $row) use ($foreignField, $parentUids, $matchFields): bool {
+                foreach ($matchFields as $matchField => $matchValue) {
+                    if ((string)($row[$matchField] ?? '') !== (string)$matchValue) {
+                        return false;
+                    }
+                }
+
+                return \in_array((int)$row[$foreignField], $parentUids, true);
+            });
+        }
 
         $grouped = [];
         foreach ($rows as $row) {
@@ -470,17 +547,80 @@ final class DataRepository
     }
 
     /**
-     * A query builder with the default restrictions plus the frontend user group
-     * restriction (enablecolumns fe_group), so records restricted to groups reach
-     * only their members, as in the frontend. The groups come from the request's
-     * frontend user context.
+     * A query builder with core's frontend restrictions for the request's context,
+     * see PreviewOverlay::restrictions(): records restricted to frontend user groups
+     * reach only their members, as in the frontend.
      */
     private function queryBuilder(string $table): QueryBuilder
     {
         $qb = $this->connectionPool->getQueryBuilderForTable($table);
-        $qb->getRestrictions()->add(GeneralUtility::makeInstance(FrontendGroupRestriction::class));
+        $qb->setRestrictions($this->previewOverlay->restrictions($table));
 
         return $qb;
+    }
+
+    /**
+     * Versions drop records (deleted, moved away, translation deleted under strict
+     * fallback) and a preview checks page records one by one, so there the page is cut
+     * after the overlays instead of in SQL.
+     */
+    private function pagesAfterOverlay(string $table): bool
+    {
+        return $this->previewOverlay->workspaceId() > 0 || $this->previewOverlay->checksEveryRecord($table);
+    }
+
+    /**
+     * Every match of $qb with both overlays applied, in scope of the resource. A moved
+     * record is selected through its move pointer at its new place.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function overlaidMatches(QueryBuilder $qb, string $table, ApiDefinition $config, ?SiteLanguage $language): array
+    {
+        return $this->applyLanguageOverlay(array_values(array_filter(
+            $this->previewOverlay->rows($table, $qb->executeQuery()->fetchAllAssociative(), true),
+            fn (array $row): bool => $this->isInScope($row, $config),
+        )), $config, $language);
+    }
+
+    /** Whether an overlaid row lies on the resource's storage pids and has one of its record types. */
+    private function isInScope(array $row, ApiDefinition $config): bool
+    {
+        $pids = StoragePidResolver::readPids($config);
+        if ($pids !== null && $pids !== [] && !\in_array((int)$row['pid'], $pids, true)) {
+            return false;
+        }
+
+        return !$config->isRecordTypeScoped() || \in_array((string)($row[$config->recordTypeField] ?? ''), $config->recordTypes, true);
+    }
+
+    /**
+     * MM relations as the current workspace sees them, see PreviewOverlay::mmLinks().
+     *
+     * @param array<int> $parentUids
+     * @return array<int, list<array<string, mixed>>>
+     */
+    private function findHasManyByMmInWorkspace(
+        string $foreignTable,
+        array $parentUids,
+        string $mmTable,
+        string $mmParentKey,
+        string $mmForeignKey,
+        array $mmConstraints,
+        ?SiteLanguage $language,
+        ?string $parentTable,
+    ): array {
+        $links = $this->previewOverlay->mmLinks($foreignTable, $parentUids, $mmTable, $mmParentKey, $mmForeignKey, $mmConstraints, $parentTable);
+        $rows = $this->findByIdsWithOverlay($foreignTable, array_values(array_unique(array_column($links, 1))), $language);
+
+        $grouped = [];
+        foreach ($links as [$parentUid, $uid]) {
+            if (isset($rows[$uid])) {
+                $grouped[$parentUid][] = $rows[$uid];
+            }
+        }
+
+        return $grouped;
     }
 
     private function applyPidConstraint(QueryBuilder $qb, ApiDefinition $config, string $alias = ''): void
@@ -655,7 +795,7 @@ final class DataRepository
             ->fetchAllAssociative();
 
         $translations = [];
-        foreach ($rows as $row) {
+        foreach ($this->previewOverlay->rows($table, $rows, false) as $row) {
             $translations[(int)$row[$parentField]] = $row;
         }
 

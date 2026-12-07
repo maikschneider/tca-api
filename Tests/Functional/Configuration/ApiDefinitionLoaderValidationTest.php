@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\Tests\Functional\Configuration;
 
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
+use MaikSchneider\TcaApi\DataAccess\PreviewOverlay;
 use MaikSchneider\TcaApi\Exception\InvalidApiDefinitionException;
 use MaikSchneider\TcaApi\Filter\ExactFilter;
 use MaikSchneider\TcaApi\Filter\RelationPathFilter;
@@ -17,7 +18,9 @@ use MaikSchneider\TcaApi\Registry\ApiRegistry;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use TYPO3\CMS\Core\Cache\Frontend\PhpFrontend;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Domain\Access\RecordAccessVoter;
 use TYPO3\CMS\Core\Package\PackageManager;
 
 /**
@@ -349,15 +352,20 @@ final class ApiDefinitionLoaderValidationTest extends TestCase
         // preResolve only needs the builder's resolvePath + $GLOBALS['TCA']; the
         // ConnectionPool is used at apply() time, never during pre-resolution/validation.
         return new RelationPathFilter(
-            new RelationSubqueryBuilder($this->createMock(ConnectionPool::class), new RelationResolver()),
+            new RelationSubqueryBuilder($this->createMock(ConnectionPool::class), new RelationResolver(), $this->previewOverlay()),
         );
     }
 
     private function makeSearchFilter(): SearchFilter
     {
         return new SearchFilter(
-            new RelationSubqueryBuilder($this->createMock(ConnectionPool::class), new RelationResolver()),
+            new RelationSubqueryBuilder($this->createMock(ConnectionPool::class), new RelationResolver(), $this->previewOverlay()),
         );
+    }
+
+    private function previewOverlay(): PreviewOverlay
+    {
+        return new PreviewOverlay(new Context(), $this->createMock(ConnectionPool::class), $this->createMock(RecordAccessVoter::class));
     }
 
     /**

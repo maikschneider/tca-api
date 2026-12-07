@@ -151,6 +151,10 @@ resource and an access level:
      - All operations on ``articles``
    * - ``*:read``
      - Read access to every resource
+   * - ``articles:preview``
+     - Preview reads of ``articles`` for a key bound to a backend user, see
+       :ref:`preview`. Never implied: ``articles:*`` and credentials without
+       scopes don't preview. Needs read access as well (``articles:read``)
 
 **Scopes always restrict.** A credential with scopes may only perform the
 operations they cover, even when its role would allow more, so a key bound to a

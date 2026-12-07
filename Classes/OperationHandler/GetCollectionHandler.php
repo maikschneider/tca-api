@@ -76,8 +76,7 @@ class GetCollectionHandler implements OperationHandlerInterface
         $safeOrder   = $this->resolveOrder($order, $config);
 
         $language  = $this->languageFromRequest($request);
-        $total     = $this->dataRepository->count($config->table, $safeFilters, $config, $language);
-        $rows      = $this->dataRepository->findCollection($config->table, $safeFilters, $itemsPerPage, $offset, $safeOrder, $config, $language);
+        [$rows, $total] = $this->dataRepository->findCollectionWithTotal($config->table, $safeFilters, $itemsPerPage, $offset, $safeOrder, $config, $language);
         if ($this->cacheTagCollector->isActive()) {
             $transition = $this->dataRepository->findNextTimeTransition($config->table, $safeFilters, $config, $language);
             if ($transition !== null) {

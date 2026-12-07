@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\Tests\Functional\Api\Collection;
 
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
+use MaikSchneider\TcaApi\DataAccess\PreviewOverlay;
 use MaikSchneider\TcaApi\Filter\RelationResolver;
 use MaikSchneider\TcaApi\Filter\RelationSubqueryBuilder;
 use MaikSchneider\TcaApi\Filter\SearchFilter;
 use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Domain\Access\RecordAccessVoter;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
@@ -79,6 +82,7 @@ final class SearchFilterRelationPathTest extends ApiFunctionalTestCase
         $builder = new RelationSubqueryBuilder(
             GeneralUtility::makeInstance(ConnectionPool::class),
             new RelationResolver(),
+            new PreviewOverlay(GeneralUtility::makeInstance(Context::class), GeneralUtility::makeInstance(ConnectionPool::class), $this->createMock(RecordAccessVoter::class)),
         );
         $definition = ApiDefinition::fromArray(
             [

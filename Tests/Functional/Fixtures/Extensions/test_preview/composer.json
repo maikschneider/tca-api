@@ -1,0 +1,19 @@
+{
+	"name": "maikschneider/tca-api-test-preview",
+	"description": "Functional test fixture: workspace-aware tables with enable fields and relations for preview reads",
+	"type": "typo3-cms-extension",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"maikschneider/tca-api": "*"
+	},
+	"autoload": {
+		"psr-4": {
+			"MaikSchneider\\TcaApiTestPreview\\": "Classes/"
+		}
+	},
+	"extra": {
+		"typo3/cms": {
+			"extension-key": "test_preview"
+		}
+	}
+}

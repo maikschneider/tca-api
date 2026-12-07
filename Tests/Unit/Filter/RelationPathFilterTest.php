@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MaikSchneider\TcaApi\Tests\Unit\Filter;
 
+use MaikSchneider\TcaApi\DataAccess\PreviewOverlay;
 use MaikSchneider\TcaApi\Filter\ExactFilter;
 use MaikSchneider\TcaApi\Filter\FilterContext;
 use MaikSchneider\TcaApi\Filter\RelationPathFilter;
@@ -11,8 +12,10 @@ use MaikSchneider\TcaApi\Filter\RelationResolver;
 use MaikSchneider\TcaApi\Filter\RelationSubqueryBuilder;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
+use TYPO3\CMS\Core\Domain\Access\RecordAccessVoter;
 
 /**
  * Unit tests for RelationPathFilter's runtime failure modes.
@@ -25,7 +28,7 @@ final class RelationPathFilterTest extends TestCase
     /** @param iterable<\MaikSchneider\TcaApi\Filter\FilterInterface> $filters */
     private function makeFilter(ConnectionPool $pool, iterable $filters = []): RelationPathFilter
     {
-        return new RelationPathFilter(new RelationSubqueryBuilder($pool, new RelationResolver()), $filters);
+        return new RelationPathFilter(new RelationSubqueryBuilder($pool, new RelationResolver(), new PreviewOverlay(new Context(), $pool, $this->createMock(RecordAccessVoter::class))), $filters);
     }
 
     #[Test]

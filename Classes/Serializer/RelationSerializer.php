@@ -311,6 +311,7 @@ final class RelationSerializer
                 $hasOppositeField ? 'uid_local'  : 'uid_foreign',
                 $fieldConfig['MM_match_fields'] ?? [],
                 $language,
+                $parentTable,
             );
             return $grouped[$parentUid] ?? [];
         }
