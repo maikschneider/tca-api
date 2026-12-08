@@ -716,7 +716,8 @@ final readonly class OpenApiSchemasBuilder
     /**
      * The values a single-value select accepts without a foreign table: its items
      * and the empty value. A multi-value select also takes lists and comma-separated
-     * strings, and a foreign_table select any existing uid, so neither gets an enum.
+     * strings, and a foreign_table select any existing uid, so neither gets an enum,
+     * nor does a column declared as number or boolean.
      *
      * @param array<string, mixed> $tcaConfig
      */
@@ -735,7 +736,7 @@ final readonly class OpenApiSchemasBuilder
                     return $propSchema;
                 }
                 $propSchema['enum'] = array_map(intval(...), $values);
-            } else {
+            } elseif (($propSchema['type'] ?? null) === 'string') {
                 $propSchema['enum'] = \in_array('', $values, true) ? $values : [...$values, ''];
             }
         }

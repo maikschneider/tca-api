@@ -252,6 +252,25 @@ final class SelectValueValidationTest extends ApiFunctionalTestCase
         }
     }
 
+    #[Test]
+    public function writeSchemaEnumFollowsTheDeclaredType(): void
+    {
+        $this->registerDeclared('typed', 'Typed', [
+            'level' => ['type' => 'integer'],
+            'mode'  => ['type' => 'integer'],
+        ]);
+        $this->registerDeclared('typed-other', 'TypedOther', [
+            'level' => ['type' => 'number'],
+            'mode'  => ['type' => 'boolean'],
+        ]);
+        $schemas = $this->decodeResponseBody($this->executeApiRequest('/_api/openapi.json'))['components']['schemas'];
+
+        self::assertSame([1, 2], $schemas['TypedWrite']['properties']['level']['enum']);
+        self::assertArrayNotHasKey('enum', $schemas['TypedWrite']['properties']['mode']);
+        self::assertArrayNotHasKey('enum', $schemas['TypedOtherWrite']['properties']['level']);
+        self::assertArrayNotHasKey('enum', $schemas['TypedOtherWrite']['properties']['mode']);
+    }
+
     // ── foreign_table ─────────────────────────────────────────────────────────
 
     #[Test]
