@@ -109,9 +109,10 @@ of that table. Anything else is rejected with ``INVALID_VALUE``:
 *   Multi-value selects (a list or a comma-separated string) check every item.
     The empty value (``''``, ``null``, an empty list) and ``0`` on a
     ``foreign_table`` select stay allowed.
-*   On a default-mode resource with ``recordTypes``, the items of the record's
-    type apply, with its ``columnsOverrides``. Other resources accept the items
-    of any type.
+*   On a default-mode resource with ``recordTypes`` (``schema`` ``'type'``, the
+    default), the items of the record's type apply, with its
+    ``columnsOverrides``. Other resources, including ``'schema' => 'table'``,
+    accept the items of any type.
 *   ``foreign_table`` selects check only that the record exists (not deleted).
     Hidden and scheduled records are accepted, ``foreign_table_where`` is not
     evaluated.
@@ -119,11 +120,12 @@ of that table. Anything else is rejected with ``INVALID_VALUE``:
     allowed record types instead (``INVALID_RECORD_TYPE``).
 *   Records created through a relation are checked against their own resource.
 
-Not checked are values whose items only exist at runtime: columns with
-``itemsProcFunc``, ``itemsProcessors`` or ``fileFolderConfig``, and
-``foreign_table`` selects with ``allowNonIdValues``. Items added by ``TCEFORM``
-page TSconfig (``addItems``) are not known either; declare such a column with
-``'tcaValidation' => false`` to accept them.
+Not checked are columns whose items are only known at runtime: columns with
+``itemsProcFunc``, ``itemsProcessors`` or ``fileFolderConfig``, selects
+without static items or ``foreign_table``, and ``foreign_table`` selects with
+``allowNonIdValues``. Items added by ``TCEFORM`` page TSconfig (``addItems``)
+are not known either; declare such a column with ``'tcaValidation' => false``
+to accept them.
 
 The OpenAPI write schema lists the allowed values of single-value selects
 without ``foreign_table`` as ``enum``.
