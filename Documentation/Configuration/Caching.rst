@@ -212,8 +212,7 @@ handler can shorten the lifetime of the entry it contributes to via
 Cache invalidation
 ==================
 
-Cache entries are invalidated automatically from two sources, so cached
-responses stay in sync no matter how a record changes:
+Cache entries are invalidated automatically from two sources:
 
 *   **TYPO3 backend edits** — a DataHandler hook (``clearCachePostProc``) flushes
     all cached responses tagged with the affected table name whenever a record is
@@ -225,6 +224,21 @@ responses stay in sync no matter how a record changes:
     ``update`` and ``delete`` flush both the table tag (``{table}``) and the
     record tag (``{table}_{uid}``). Writing a record via the API and reading it
     back immediately returns the fresh state.
+
+..  note::
+
+    Like the TYPO3 page cache, an entry is flushed by the records it contains,
+    not by records that join it later. A response listing the reverse side of
+    a relation, e.g. a category with its ``items``, is not flushed when an
+    editor links another record to that category, because the change is
+    written to the other record. Flush such responses with a clear-cache
+    command on the storage page of the linking records:
+
+    ..  code-block:: typoscript
+
+        TCEMAIN.clearCacheCmd = cacheTag:sys_category
+
+    or use a short ``lifetime`` for the resource.
 
 Cache backend
 =============
