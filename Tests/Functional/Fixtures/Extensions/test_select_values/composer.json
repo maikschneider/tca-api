@@ -1,0 +1,14 @@
+{
+	"name": "maikschneider/tca-api-test-select-values",
+	"description": "Functional test fixture: select columns with static items, a foreign table and dynamic items",
+	"type": "typo3-cms-extension",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"maikschneider/tca-api": "*"
+	},
+	"extra": {
+		"typo3/cms": {
+			"extension-key": "test_select_values"
+		}
+	}
+}

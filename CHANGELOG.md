@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Writes check select values against the TCA.** `create`, `update` and records created through a relation stored any value for a `type: select` column, as the DataHandler does. A value must now be one of the column's `items` (with the `columnsOverrides` of the record's type on default-mode resources with `recordTypes`, else those of any type), or on a `foreign_table` select the uid or IRI of an existing record of that table; anything else is a `422` with code `INVALID_VALUE`. Multi-value selects check every item, and the empty value stays allowed. Columns with `itemsProcFunc`, `itemsProcessors`, `fileFolderConfig` or `allowNonIdValues` are not checked, and `'tcaValidation' => false` turns the check off for a declared column. Clients sending values outside the TCA items, including items added by `TCEFORM` page TSconfig, now get `422`. The OpenAPI write schema lists the items of single-value static selects as `enum` ([#257](https://github.com/maikschneider/tca-api/issues/257)).
+
 ### Fixed
 
 - **MM relations read from the opposite side follow its order.** Columns with `MM_opposite_field`, such as `type: category` fields, were ordered by the MM table's `sorting` (the order on the owning side) instead of `sorting_foreign`, so `categories` could differ from the order shown in the backend. As in core, the opposite side now uses `sorting_foreign`, for embedded records and IRIs alike, in live and preview reads; the owning side is unchanged. Flush the TCA API cache after updating ([#113](https://github.com/maikschneider/tca-api/issues/113)).

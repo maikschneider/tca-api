@@ -292,6 +292,32 @@ final class ColumnDefinitionTest extends TestCase
     }
 
     #[Test]
+    public function validSelectItemsDoNotThrow(): void
+    {
+        $def = ColumnDefinition::fromArray([
+            'validators' => [['type' => 'selectItems', 'values' => ['one', 2], 'foreignTable' => 'tx_test_color']],
+        ]);
+        self::assertCount(1, $def->validators);
+    }
+
+    #[Test]
+    #[DataProvider('invalidSelectItemsProvider')]
+    public function invalidSelectItemsThrow(array $validator, string $message): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        ColumnDefinition::fromArray(['validators' => [['type' => 'selectItems', ...$validator]]]);
+    }
+
+    public static function invalidSelectItemsProvider(): \Generator
+    {
+        yield 'values missing' => [[], 'validators[0].values'];
+        yield 'values not a list' => [['values' => ['a' => 'one']], 'validators[0].values'];
+        yield 'value not scalar' => [['values' => [['one']]], 'validators[0].values'];
+        yield 'foreignTable empty' => [['values' => [], 'foreignTable' => ''], 'validators[0].foreignTable'];
+    }
+
+    #[Test]
     public function customValidatorClassStringIsAccepted(): void
     {
         $def = ColumnDefinition::fromArray([
