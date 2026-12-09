@@ -4,7 +4,6 @@ Tests/Fixtures/**                                 linguist-vendored
 /.claude                                          export-ignore
 /.ddev                                            export-ignore
 /.github                                          export-ignore
-/Build                                            export-ignore
 /config                                           export-ignore
 /Configuration/Sets/ApiPlatformAdmin              export-ignore
 /Configuration/TCA                                export-ignore
