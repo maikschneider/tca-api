@@ -168,6 +168,41 @@ final class LanguageFreeModeTest extends ApiFunctionalTestCase
         self::assertNull($german['parent']);
     }
 
+    /**
+     * Core overlays pages along the fallback chain whatever the fallbackType is
+     * (pages_free.csv: 1400 is translated, 1401 is not).
+     */
+    #[Test]
+    public function untranslatedPagesFallBackToTheDefaultLanguage(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/pages_free.csv');
+        $this->registerResource('free-pages', [
+            'general' => [
+                'table' => 'pages',
+                'resourceName' => 'free-pages',
+                'resourceType' => 'FreePage',
+                'operations' => ['list', 'show'],
+                'storagePid' => 1,
+            ],
+            'columns' => [
+                'title' => ['groups' => ['list', 'show']],
+            ],
+            'security' => [
+                'list' => AccessRole::PUBLIC,
+                'show' => AccessRole::PUBLIC,
+            ],
+            'order' => ['allowed' => ['uid'], 'default' => ['uid' => 'asc']],
+        ]);
+
+        $list = $this->decodeResponseBody($this->executeApiRequest('/de/api/free-pages'));
+        $show = $this->executeApiRequest('/de/api/free-pages/1401');
+
+        self::assertSame(['Freie Seite', 'Free Page Untranslated'], array_column($list['hydra:member'], 'title'));
+        self::assertSame(2, $list['hydra:totalItems']);
+        self::assertSame(200, $show->getStatusCode());
+        self::assertSame('Free Page Untranslated', $this->decodeResponseBody($show)['title']);
+    }
+
     #[Test]
     public function listOfOnlyUntranslatedRecordsIsEmpty(): void
     {

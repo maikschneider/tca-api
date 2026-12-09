@@ -1,0 +1,5 @@
+"pages"
+,"uid","pid","title","slug","doktype","is_siteroot","perms_everybody","sys_language_uid","l10n_parent"
+,1400,1,"Free Page","/free-page",1,0,1,0,0
+,1401,1,"Free Page Untranslated","/free-page-untranslated",1,0,1,0,0
+,1450,1,"Freie Seite","/freie-seite",1,0,1,1,1400
