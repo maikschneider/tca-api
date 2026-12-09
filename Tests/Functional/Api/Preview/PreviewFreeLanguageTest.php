@@ -81,6 +81,19 @@ final class PreviewFreeLanguageTest extends ApiFunctionalTestCase
         self::assertSame(404, $this->request('/fr/api/preview-items/1', true)->getStatusCode());
     }
 
+    /** Record 13 and its translation 40 are moved to page 1 in the workspace (pointers 14 and 41). */
+    public function testPreviewListsATranslatedRecordMovedInTheWorkspace(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/Preview/preview_language_moved.csv');
+
+        $live = $this->decodeResponseBody($this->request('/de/api/preview-items', false));
+        $preview = $this->decodeResponseBody($this->request('/de/api/preview-items', true));
+
+        self::assertArrayNotHasKey(13, array_column($live['hydra:member'], 'title', 'uid'));
+        self::assertSame('Moved here DE', array_column($preview['hydra:member'], 'title', 'uid')[13] ?? null);
+        self::assertSame(3, $preview['hydra:totalItems']);
+    }
+
     private function request(string $path, bool $preview): ResponseInterface
     {
         $request = new InternalRequest('http://localhost' . $path);

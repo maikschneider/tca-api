@@ -712,14 +712,23 @@ final class DataRepository
             return;
         }
 
-        // Same restrictions as the record itself, so a hidden translation hides it.
+        $outer = $alias !== '' ? $alias : $table;
+        $ofRecord = $qb->expr()->eq('translation.' . $parentField, $qb->quoteIdentifier($outer . '.uid'));
+        if ($this->previewOverlay->workspaceId() > 0 && ($GLOBALS['TCA'][$table]['ctrl']['versioningWS'] ?? false)) {
+            // A record moved in the workspace is selected through its move pointer.
+            $ofRecord = $qb->expr()->or($ofRecord, $qb->expr()->and(
+                $qb->expr()->gt($outer . '.t3ver_oid', 0),
+                $qb->expr()->eq('translation.' . $parentField, $qb->quoteIdentifier($outer . '.t3ver_oid')),
+            ));
+        }
         $translations = $this->connectionPool->getQueryBuilderForTable($table);
+        // Same restrictions as the record itself, so a hidden translation hides it.
         $translations->setRestrictions($qb->getRestrictions());
         $translations->select('translation.uid')
             ->from($table, 'translation')
             ->where(
                 $qb->expr()->eq('translation.' . $languageField, $languageId),
-                $qb->expr()->eq('translation.' . $parentField, $qb->quoteIdentifier(($alias !== '' ? $alias : $table) . '.uid')),
+                $ofRecord,
             );
 
         $qb->andWhere($qb->expr()->or(
