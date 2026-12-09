@@ -79,11 +79,20 @@ The overlay honours the site's ``fallbackType``:
    * - ``fallback``
      - Default-language row is returned **unchanged** (English fallback).
    * - ``free``
-     - Same as ``fallback`` for the overlay path.
+     - Row is **omitted** from the response, as in ``strict``.
 
 Rows flagged ``sys_language_uid = -1`` ("visible in all languages") are
 **always returned untouched**, regardless of ``fallbackType`` — they are by
 definition language-agnostic.
+
+With ``fallbackType: free`` the API returns, as the frontend does, only records
+in the requested language or in all languages: default-language rows with a
+visible translation (overlaid, under their default-language UID) and records
+that exist in the requested language only (``l10n_parent = 0``, under their own
+UID). This happens in SQL, so pagination and ``hydra:totalItems`` count exactly
+these records, and a ``show`` request for a record without visible translation
+answers ``404``. Filters and sorting apply to the default-language values, as
+for the other fallback types.
 
 IRI stability
 -------------
