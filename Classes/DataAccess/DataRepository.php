@@ -682,7 +682,7 @@ final class DataRepository
      * then translates. Under fallbackType free, as in the frontend, only records in the
      * requested language or in all languages: a default-language row only if a translation
      * is visible (it carries the record's uid), and records that exist in that language only.
-     * Pages keep the fallback chain, as in core.
+     * Pages are overlaid like fallback.
      */
     private function applyLanguageConstraintForTable(QueryBuilder $qb, string $table, ?SiteLanguage $language, string $alias = ''): void
     {
@@ -801,7 +801,7 @@ final class DataRepository
 
     private function readsFreeMode(string $table, SiteLanguage $language): bool
     {
-        // Core overlays pages along the fallback chain whatever the fallbackType is.
+        // Core overlays pages whatever the fallbackType is.
         return $table !== 'pages' && $language->getLanguageId() !== 0 && $language->getFallbackType() === 'free';
     }
 

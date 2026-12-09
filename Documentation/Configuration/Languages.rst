@@ -94,8 +94,9 @@ these records, and a ``show`` request for a record without visible translation
 answers ``404``. Filters and sorting apply to the default-language values, as
 for the other fallback types.
 
-Pages are the exception, as in core: they always follow the ``fallbacks``
-chain, whatever the ``fallbackType`` is.
+Pages are the exception: under ``free`` they keep the ``fallback`` behaviour,
+so an untranslated page returns the default-language row. The API does not walk
+the ``fallbacks`` chain.
 
 IRI stability
 -------------
