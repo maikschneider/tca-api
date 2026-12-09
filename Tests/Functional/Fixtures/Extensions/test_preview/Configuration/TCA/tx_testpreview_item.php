@@ -111,6 +111,15 @@ return [
                 'foreign_default_sortby' => 'title DESC',
             ],
         ],
+        'children_qualified' => [
+            'label' => 'Children by qualified sorting',
+            'config' => [
+                'type' => 'inline',
+                'foreign_table' => 'tx_testpreview_child',
+                'foreign_field' => 'parent_id',
+                'foreign_default_sortby' => 'tx_testpreview_child.sorting DESC',
+            ],
+        ],
         'featured' => [
             'label' => 'Featured children',
             'config' => [

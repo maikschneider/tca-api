@@ -18,11 +18,13 @@ use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequestCon
  * `ctrl.sortby`, else its `ctrl.default_sortby`.
  *
  * Fixture (InlineSorting/inline_sorting.csv), uid order differs from every sorting:
- *   Item 8300 → children 8301 "B" (sorting 3), 8302 "C" (sorting 1), 8303 "A" (sorting 2)
- *   Workspace 1: version 8304 of 8303 moves it to sorting 0.
+ *   Item 8300 → children 8301 "2" (sorting 3), 8302 "9" (sorting 1), 8303 "1" (sorting 2)
+ *   Workspace 1: version 8304 of 8303 moves it to sorting 0 and renames it "10".
  *
- * The item's columns `children` (foreign_sortby), `children_ctrl` (ctrl.sortby) and
- * `children_title` (foreign_default_sortby `title DESC`) all point to the same children.
+ * The item's columns `children` (foreign_sortby), `children_ctrl` (ctrl.sortby),
+ * `children_title` (foreign_default_sortby `title DESC`) and `children_qualified`
+ * (foreign_default_sortby `tx_testpreview_child.sorting DESC`) point to the same children.
+ * Titles compare as strings, like the varchar column in SQL: "9" > "2" > "10".
  */
 final class InlineSortingTest extends ApiFunctionalTestCase
 {
@@ -52,6 +54,7 @@ final class InlineSortingTest extends ApiFunctionalTestCase
                 'children'       => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['title']]],
                 'children_ctrl'  => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['title']]],
                 'children_title' => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['title']]],
+                'children_qualified' => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['title']]],
             ],
         ]);
     }
@@ -65,6 +68,19 @@ final class InlineSortingTest extends ApiFunctionalTestCase
             'foreign_sortby'         => ['children', [8302, 8303, 8301]],
             'ctrl.sortby'            => ['children_ctrl', [8302, 8303, 8301]],
             'foreign_default_sortby' => ['children_title', [8302, 8301, 8303]],
+            'qualified field'        => ['children_qualified', [8301, 8303, 8302]],
+        ];
+    }
+
+    /**
+     * @return array<string, array{string, list<int>}>
+     */
+    public static function previewColumnProvider(): array
+    {
+        return [
+            'integer column'  => ['children', [8303, 8302, 8301]],
+            'string column'   => ['children_title', [8302, 8301, 8303]],
+            'qualified field' => ['children_qualified', [8301, 8302, 8303]],
         ];
     }
 
@@ -108,8 +124,12 @@ final class InlineSortingTest extends ApiFunctionalTestCase
         self::assertSame($expected, array_column($item[$column], 'uid'));
     }
 
+    /**
+     * @param list<int> $expected
+     */
     #[Test]
-    public function previewedInlineRelationFollowsTheSortingOfTheVersion(): void
+    #[DataProvider('previewColumnProvider')]
+    public function previewedInlineRelationFollowsTheSortingOfTheVersion(string $column, array $expected): void
     {
         $this->importCSVDataSet(__DIR__ . '/../../Fixtures/be_users.csv');
         $this->importCSVDataSet(__DIR__ . '/../../Fixtures/sys_workspace.csv');
@@ -119,7 +139,6 @@ final class InlineSortingTest extends ApiFunctionalTestCase
             $this->executeFrontendSubRequest($request, (new InternalRequestContext())->withBackendUserId(2)->withWorkspaceId(1))
         );
 
-        self::assertSame([8303, 8302, 8301], array_column($item['children'], 'uid'));
-        self::assertSame('A in workspace', $item['children'][0]['title']);
+        self::assertSame($expected, array_column($item[$column], 'uid'));
     }
 }

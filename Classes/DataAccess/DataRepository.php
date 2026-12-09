@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\DataAccess;
 
 use Doctrine\DBAL\Types\BigIntType;
+use Doctrine\DBAL\Types\DecimalType;
+use Doctrine\DBAL\Types\FloatType;
 use Doctrine\DBAL\Types\IntegerType;
 use Doctrine\DBAL\Types\SmallIntType;
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
@@ -527,7 +529,7 @@ final class DataRepository
         $rows = $this->previewOverlay->rows($foreignTable, $qb->executeQuery()->fetchAllAssociative(), true);
         if ($this->previewOverlay->workspaceId() > 0) {
             // A version may carry another sorting than its live record.
-            $rows = $this->sortRows($rows, $orderings);
+            $rows = $this->sortRows($foreignTable, $rows, $orderings);
             $rows = array_filter($rows, static function (array $row) use ($foreignField, $parentUids, $matchFields): bool {
                 foreach ($matchFields as $matchField => $matchValue) {
                     if ((string)($row[$matchField] ?? '') !== (string)$matchValue) {
@@ -557,23 +559,37 @@ final class DataRepository
 
     /**
      * Stable in-memory sort by parsed ORDER BY pairs, for rows the database did not sort.
+     * Like SQL, numeric columns compare as numbers and all others as case-insensitive
+     * strings; a field qualified with the table name addresses the row's own column.
      *
      * @param array<int, array<string, mixed>> $rows
      * @param array<array<mixed>> $orderings [field, direction] pairs from QueryHelper::parseOrderBy()
      * @return list<array<string, mixed>>
      */
-    private function sortRows(array $rows, array $orderings): array
+    private function sortRows(string $table, array $rows, array $orderings): array
     {
         $rows = array_values($rows);
-        if ($orderings === []) {
+        $keys = [];
+        foreach ($orderings as [$field, $direction]) {
+            $column = (string)$field;
+            if (str_starts_with($column, $table . '.')) {
+                $column = substr($column, \strlen($table) + 1);
+            }
+            $keys[] = [$column, $this->isNumericColumn($table, $column), strtoupper((string)$direction) === 'DESC'];
+        }
+        if ($keys === []) {
             return $rows;
         }
 
-        usort($rows, static function (array $a, array $b) use ($orderings): int {
-            foreach ($orderings as [$field, $direction]) {
-                $comparison = ($a[(string)$field] ?? null) <=> ($b[(string)$field] ?? null);
+        usort($rows, static function (array $a, array $b) use ($keys): int {
+            foreach ($keys as [$column, $numeric, $descending]) {
+                $left = $a[$column] ?? null;
+                $right = $b[$column] ?? null;
+                $comparison = $numeric
+                    ? (float)$left <=> (float)$right
+                    : strcmp(mb_strtolower((string)$left), mb_strtolower((string)$right)) <=> 0;
                 if ($comparison !== 0) {
-                    return strtoupper((string)$direction) === 'DESC' ? -$comparison : $comparison;
+                    return $descending ? -$comparison : $comparison;
                 }
             }
 
@@ -581,6 +597,19 @@ final class DataRepository
         });
 
         return $rows;
+    }
+
+    private function isNumericColumn(string $table, string $column): bool
+    {
+        $tableInfo = $this->connectionPool->getConnectionForTable($table)->getSchemaInformation()->getTableInfo($table);
+        if (!$tableInfo->hasColumnInfo($column)) {
+            return false;
+        }
+
+        $type = $tableInfo->getColumnInfo($column)->getType();
+
+        return $type instanceof IntegerType || $type instanceof SmallIntType || $type instanceof BigIntType
+            || $type instanceof FloatType || $type instanceof DecimalType;
     }
 
     /**
