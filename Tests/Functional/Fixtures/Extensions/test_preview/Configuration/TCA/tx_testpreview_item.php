@@ -120,6 +120,15 @@ return [
                 'foreign_default_sortby' => 'tx_testpreview_child.sorting DESC',
             ],
         ],
+        'children_priority' => [
+            'label' => 'Children by nullable priority',
+            'config' => [
+                'type' => 'inline',
+                'foreign_table' => 'tx_testpreview_child',
+                'foreign_field' => 'parent_id',
+                'foreign_default_sortby' => 'priority',
+            ],
+        ],
         'featured' => [
             'label' => 'Featured children',
             'config' => [

@@ -578,9 +578,6 @@ final class DataRepository
             }
             $keys[] = [$column, $this->columnKind($table, $column), strtoupper((string)$direction) === 'DESC'];
         }
-        if ($keys === []) {
-            return $rows;
-        }
 
         usort($rows, static function (array $a, array $b) use ($keys): int {
             foreach ($keys as [$column, $kind, $descending]) {
@@ -604,16 +601,14 @@ final class DataRepository
     }
 
     /**
+     * The column exists: the same ORDER BY already ran in SQL.
+     *
      * @return 'int'|'float'|'string'
      */
     private function columnKind(string $table, string $column): string
     {
-        $tableInfo = $this->connectionPool->getConnectionForTable($table)->getSchemaInformation()->getTableInfo($table);
-        if (!$tableInfo->hasColumnInfo($column)) {
-            return 'string';
-        }
-
-        $type = $tableInfo->getColumnInfo($column)->getType();
+        $type = $this->connectionPool->getConnectionForTable($table)->getSchemaInformation()
+            ->getTableInfo($table)->getColumnInfo($column)->getType();
 
         return match (true) {
             $type instanceof IntegerType, $type instanceof SmallIntType, $type instanceof BigIntType => 'int',

@@ -22,9 +22,11 @@ use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequestCon
  *   Workspace 1: version 8304 of 8303 moves it to sorting 0 and renames it "10".
  *
  * The item's columns `children` (foreign_sortby), `children_ctrl` (ctrl.sortby),
- * `children_title` (foreign_default_sortby `title DESC`) and `children_qualified`
- * (foreign_default_sortby `tx_testpreview_child.sorting DESC`) point to the same children.
+ * `children_title` (foreign_default_sortby `title DESC`), `children_qualified`
+ * (foreign_default_sortby `tx_testpreview_child.sorting DESC`) and `children_priority`
+ * (foreign_default_sortby on the nullable `priority`) point to the same children.
  * Titles compare as strings, like the varchar column in SQL: "9" > "2" > "10".
+ * Priorities: 8301 -1, 8302 NULL, 8303 1, its version 8304 NULL; NULL sorts first.
  */
 final class InlineSortingTest extends ApiFunctionalTestCase
 {
@@ -55,6 +57,7 @@ final class InlineSortingTest extends ApiFunctionalTestCase
                 'children_ctrl'  => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['title']]],
                 'children_title' => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['title']]],
                 'children_qualified' => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['title']]],
+                'children_priority' => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['title']]],
             ],
         ]);
     }
@@ -69,6 +72,7 @@ final class InlineSortingTest extends ApiFunctionalTestCase
             'ctrl.sortby'            => ['children_ctrl', [8302, 8303, 8301]],
             'foreign_default_sortby' => ['children_title', [8302, 8301, 8303]],
             'qualified field'        => ['children_qualified', [8301, 8303, 8302]],
+            'nullable column'        => ['children_priority', [8302, 8301, 8303]],
         ];
     }
 
@@ -131,14 +135,36 @@ final class InlineSortingTest extends ApiFunctionalTestCase
     #[DataProvider('previewColumnProvider')]
     public function previewedInlineRelationFollowsTheSortingOfTheVersion(string $column, array $expected): void
     {
+        self::assertSame($expected, array_column($this->previewItem()[$column], 'uid'));
+    }
+
+    /**
+     * The version of 8303 drops its priority to NULL: the NULLs of 8302 and 8303 tie
+     * ahead of 8301's -1, so NULL must not compare as 0.
+     */
+    #[Test]
+    public function previewedInlineRelationSortsNullFirst(): void
+    {
+        $uids = array_column($this->previewItem()['children_priority'], 'uid');
+
+        self::assertSame(8301, $uids[2] ?? null);
+        $ties = \array_slice($uids, 0, 2);
+        sort($ties);
+        self::assertSame([8302, 8303], $ties);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function previewItem(): array
+    {
         $this->importCSVDataSet(__DIR__ . '/../../Fixtures/be_users.csv');
         $this->importCSVDataSet(__DIR__ . '/../../Fixtures/sys_workspace.csv');
 
         $request = (new InternalRequest('http://localhost/_api/inline-sorting-items/8300'))->withAddedHeader('X-TCA-API-Preview', '1');
-        $item = $this->decodeResponseBody(
+
+        return $this->decodeResponseBody(
             $this->executeFrontendSubRequest($request, (new InternalRequestContext())->withBackendUserId(2)->withWorkspaceId(1))
         );
-
-        self::assertSame($expected, array_column($item[$column], 'uid'));
     }
 }
