@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`cache:flush` empties the response cache.** The `tca_api` cache declared no cache group, and `typo3 cache:flush` only flushes groups that some cache declares, so cached responses survived a deploy or a manual flush. The cache is now in the group `pages`, like core's page cache, so `cache:flush`, `cache:flush --group=pages` and "Flush frontend caches" empty it. Groups an integrator set in `cacheConfigurations['tca_api']['groups']` are kept ([#362](https://github.com/maikschneider/tca-api/issues/362)).
+
 - **MM relations read from the opposite side follow its order.** Columns with `MM_opposite_field`, such as `type: category` fields, were ordered by the MM table's `sorting` (the order on the owning side) instead of `sorting_foreign`, so `categories` could differ from the order shown in the backend. As in core, the opposite side now uses `sorting_foreign`, for embedded records and IRIs alike, in live and preview reads; the owning side is unchanged. Flush the TCA API cache after updating ([#113](https://github.com/maikschneider/tca-api/issues/113)).
 
 ## [2.4.0] - 2026-12-07

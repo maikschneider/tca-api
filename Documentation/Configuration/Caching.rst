@@ -229,10 +229,12 @@ responses stay in sync no matter how a record changes:
 Cache backend
 =============
 
-The extension registers the ``tca_api`` cache with an empty configuration,
-which defaults to TYPO3's ``Typo3DatabaseBackend`` (tables ``cf_tca_api`` /
-``cf_tca_api_tags``). For production use, configure a faster backend in
-:file:`config/system/settings.php` (or :file:`LocalConfiguration.php`):
+The extension registers the ``tca_api`` cache in the cache group ``pages``, so
+``typo3 cache:flush``, ``cache:flush --group=pages`` and "Flush frontend caches"
+in the backend empty it. Groups you set in ``cacheConfigurations['tca_api']``
+are kept. The backend defaults to TYPO3's ``Typo3DatabaseBackend`` (tables
+``cf_tca_api`` / ``cf_tca_api_tags``). For production use, configure a faster
+backend in :file:`config/system/settings.php` (or :file:`LocalConfiguration.php`):
 
 ..  code-block:: php
 
