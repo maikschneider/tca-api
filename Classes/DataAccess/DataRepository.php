@@ -559,8 +559,9 @@ final class DataRepository
 
     /**
      * Stable in-memory sort by parsed ORDER BY pairs, for rows the database did not sort.
-     * Like SQL, numeric columns compare as numbers and all others as case-insensitive
-     * strings; a field qualified with the table name addresses the row's own column.
+     * Like SQL (MySQL/MariaDB/SQLite): NULL sorts first, integer columns compare as integers,
+     * floating-point columns as floats and all others as case-insensitive strings; a field
+     * qualified with the table name addresses the row's own column.
      *
      * @param array<int, array<string, mixed>> $rows
      * @param array<array<mixed>> $orderings [field, direction] pairs from QueryHelper::parseOrderBy()
@@ -575,19 +576,22 @@ final class DataRepository
             if (str_starts_with($column, $table . '.')) {
                 $column = substr($column, \strlen($table) + 1);
             }
-            $keys[] = [$column, $this->isNumericColumn($table, $column), strtoupper((string)$direction) === 'DESC'];
+            $keys[] = [$column, $this->columnKind($table, $column), strtoupper((string)$direction) === 'DESC'];
         }
         if ($keys === []) {
             return $rows;
         }
 
         usort($rows, static function (array $a, array $b) use ($keys): int {
-            foreach ($keys as [$column, $numeric, $descending]) {
+            foreach ($keys as [$column, $kind, $descending]) {
                 $left = $a[$column] ?? null;
                 $right = $b[$column] ?? null;
-                $comparison = $numeric
-                    ? (float)$left <=> (float)$right
-                    : strcmp(mb_strtolower((string)$left), mb_strtolower((string)$right)) <=> 0;
+                $comparison = match (true) {
+                    $left === null || $right === null => ($left !== null) <=> ($right !== null),
+                    $kind === 'int' => (int)$left <=> (int)$right,
+                    $kind === 'float' => (float)$left <=> (float)$right,
+                    default => strcmp(mb_strtolower((string)$left), mb_strtolower((string)$right)) <=> 0,
+                };
                 if ($comparison !== 0) {
                     return $descending ? -$comparison : $comparison;
                 }
@@ -599,17 +603,23 @@ final class DataRepository
         return $rows;
     }
 
-    private function isNumericColumn(string $table, string $column): bool
+    /**
+     * @return 'int'|'float'|'string'
+     */
+    private function columnKind(string $table, string $column): string
     {
         $tableInfo = $this->connectionPool->getConnectionForTable($table)->getSchemaInformation()->getTableInfo($table);
         if (!$tableInfo->hasColumnInfo($column)) {
-            return false;
+            return 'string';
         }
 
         $type = $tableInfo->getColumnInfo($column)->getType();
 
-        return $type instanceof IntegerType || $type instanceof SmallIntType || $type instanceof BigIntType
-            || $type instanceof FloatType || $type instanceof DecimalType;
+        return match (true) {
+            $type instanceof IntegerType, $type instanceof SmallIntType, $type instanceof BigIntType => 'int',
+            $type instanceof FloatType, $type instanceof DecimalType => 'float',
+            default => 'string',
+        };
     }
 
     /**
