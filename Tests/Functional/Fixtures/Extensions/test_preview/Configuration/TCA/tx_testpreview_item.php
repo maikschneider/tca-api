@@ -94,6 +94,23 @@ return [
                 'foreign_sortby' => 'sorting',
             ],
         ],
+        'children_ctrl' => [
+            'label' => 'Children in ctrl.sortby order',
+            'config' => [
+                'type' => 'inline',
+                'foreign_table' => 'tx_testpreview_child',
+                'foreign_field' => 'parent_id',
+            ],
+        ],
+        'children_title' => [
+            'label' => 'Children by title',
+            'config' => [
+                'type' => 'inline',
+                'foreign_table' => 'tx_testpreview_child',
+                'foreign_field' => 'parent_id',
+                'foreign_default_sortby' => 'title DESC',
+            ],
+        ],
         'featured' => [
             'label' => 'Featured children',
             'config' => [

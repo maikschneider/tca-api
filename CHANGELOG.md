@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **MM relations read from the opposite side follow its order.** Columns with `MM_opposite_field`, such as `type: category` fields, were ordered by the MM table's `sorting` (the order on the owning side) instead of `sorting_foreign`, so `categories` could differ from the order shown in the backend. As in core, the opposite side now uses `sorting_foreign`, for embedded records and IRIs alike, in live and preview reads; the owning side is unchanged. Flush the TCA API cache after updating ([#113](https://github.com/maikschneider/tca-api/issues/113)).
+- **Inline relations follow the backend order.** Children of `type: inline` columns with `foreign_field` were read without `ORDER BY` and came in database order. As in core, they are now ordered by `foreign_sortby`, else `foreign_default_sortby`, else the child table's `ctrl.sortby`, else its `ctrl.default_sortby`, for embedded records and IRIs alike; preview reads use the sorting of the workspace versions. `DataRepository::findHasManyByForeignField()` takes the order as a new optional argument `$orderBy`. Flush the TCA API cache after updating ([#360](https://github.com/maikschneider/tca-api/issues/360)).
 
 ## [2.4.0] - 2026-12-07
 

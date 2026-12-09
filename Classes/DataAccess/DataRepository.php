@@ -15,6 +15,7 @@ use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Expression\CompositeExpression;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
+use TYPO3\CMS\Core\Database\Query\QueryHelper;
 use TYPO3\CMS\Core\Database\Query\Restriction\EndTimeRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\FrontendGroupRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\HiddenRestriction;
@@ -471,7 +472,7 @@ final class DataRepository
     /**
      * Bulk-fetch hasMany related records via a back-pointer (foreign_field) on the child table.
      * Applies foreign_match_fields as fixed child-table constraints when provided.
-     * Returns [parentUid => [rows]] ordered by the child table's default sorting.
+     * Returns [parentUid => [rows]] in $orderBy order (TCA syntax, see InlineSorting).
      *
      * When $language is provided, only default-language (sys_language_uid IN (0,-1)) rows
      * are fetched and language overlay is applied to the result set.
@@ -487,6 +488,7 @@ final class DataRepository
         ?string $parentTable = null,
         array $foreignMatchFields = [],
         ?SiteLanguage $language = null,
+        string $orderBy = '',
     ): array {
         if ($parentUids === []) {
             return [];
@@ -515,11 +517,17 @@ final class DataRepository
             $condition = $qb->expr()->or($condition, $qb->expr()->in('uid', $qb->createNamedParameter($movedIn, Connection::PARAM_INT_ARRAY)));
         }
         $qb->select('*')->from($foreignTable)->where($condition);
+        $orderings = QueryHelper::parseOrderBy($orderBy);
+        foreach ($orderings as [$field, $direction]) {
+            $qb->addOrderBy((string)$field, $direction);
+        }
 
         $this->applyLanguageConstraintForTable($qb, $foreignTable, $language);
 
         $rows = $this->previewOverlay->rows($foreignTable, $qb->executeQuery()->fetchAllAssociative(), true);
         if ($this->previewOverlay->workspaceId() > 0) {
+            // A version may carry another sorting than its live record.
+            $rows = $this->sortRows($rows, $orderings);
             $rows = array_filter($rows, static function (array $row) use ($foreignField, $parentUids, $matchFields): bool {
                 foreach ($matchFields as $matchField => $matchValue) {
                     if ((string)($row[$matchField] ?? '') !== (string)$matchValue) {
@@ -545,6 +553,34 @@ final class DataRepository
         }
 
         return $grouped;
+    }
+
+    /**
+     * Stable in-memory sort by parsed ORDER BY pairs, for rows the database did not sort.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<array<mixed>> $orderings [field, direction] pairs from QueryHelper::parseOrderBy()
+     * @return list<array<string, mixed>>
+     */
+    private function sortRows(array $rows, array $orderings): array
+    {
+        $rows = array_values($rows);
+        if ($orderings === []) {
+            return $rows;
+        }
+
+        usort($rows, static function (array $a, array $b) use ($orderings): int {
+            foreach ($orderings as [$field, $direction]) {
+                $comparison = ($a[(string)$field] ?? null) <=> ($b[(string)$field] ?? null);
+                if ($comparison !== 0) {
+                    return strtoupper((string)$direction) === 'DESC' ? -$comparison : $comparison;
+                }
+            }
+
+            return 0;
+        });
+
+        return $rows;
     }
 
     /**
