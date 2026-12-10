@@ -318,3 +318,17 @@ Supported relation types
    * - ``type=group`` + ``MM``
      - Column holds count, relations in MM → IRI strings
      - Yes
+
+MM relations read the MM table as core's ``RelationHandler`` does:
+``MM_match_fields`` and ``MM_table_where`` select the rows one by one, with
+``###THIS_UID###`` standing for the record the relation is read for, so a
+record linked more than once (``multiple``) appears once per passing row. This
+applies to embedded records and IRIs, relation-path filters, ``MmFilter`` and
+preview reads, on the owning and the opposite side. A filter matches a record
+linked by at least one passing row; an ``MmFilter`` with an explicit
+``mm_table`` applies only the ``mm_table_where`` it is given.
+
+``###THIS_UID###`` becomes the MM table's parent column so that one query reads
+the relations of many records. It must therefore stand on its own (quoted or
+not): inside a larger string literal, or in a subquery that reads the same MM
+table without an alias, it does not resolve to the record's uid.

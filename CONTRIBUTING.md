@@ -82,6 +82,17 @@ ddev composer language:lint
 ddev composer composer:normalize
 ```
 
+## Integration Branch
+
+`integration` is a throwaway branch for testing several pull requests together. A workflow rebuilds it from `main` plus every open PR against `main` labelled `integration` whenever `main`, a labelled PR or a label changes, then runs the tests on it. PRs that conflict are skipped and listed in the job summary. PRs from forks are never merged, so their code never runs with a write token.
+
+The branch is force-pushed on every rebuild: never base work on it, never open a PR against it, never merge it.
+
+- Add a PR: add the `integration` label. Remove it: remove the label or close the PR.
+- Rebuild by hand: run the "Integration branch" workflow, or [the rebuild script](https://github.com/maikschneider/reusable-workflows#integration-branch) locally (needs `gh`; leaves a detached HEAD, pushes only with `--push`):
+  `curl -fsSL https://raw.githubusercontent.com/maikschneider/reusable-workflows/main/scripts/integration-branch.sh | bash`
+- Test it in a project: `composer require maikschneider/tca-api:dev-integration`, or `git fetch origin integration && git checkout FETCH_HEAD` here.
+
 ## Getting Help
 
 - **Issues:** Open an issue on GitHub for bugs or feature requests

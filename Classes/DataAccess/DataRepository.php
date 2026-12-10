@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\DataAccess;
 
 use Doctrine\DBAL\Types\BigIntType;
+use Doctrine\DBAL\Types\DecimalType;
+use Doctrine\DBAL\Types\FloatType;
 use Doctrine\DBAL\Types\IntegerType;
 use Doctrine\DBAL\Types\SmallIntType;
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
@@ -15,6 +17,7 @@ use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Expression\CompositeExpression;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
+use TYPO3\CMS\Core\Database\Query\QueryHelper;
 use TYPO3\CMS\Core\Database\Query\Restriction\EndTimeRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\FrontendGroupRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\HiddenRestriction;
@@ -318,6 +321,8 @@ final class DataRepository
      *
      * In a workspace, relations edited there are stored against the parent's version,
      * which needs $parentTable to be found.
+     *
+     * $mmTableWhere is the column's TCA `MM_table_where`.
      */
     public function findHasManyByMM(
         string $foreignTable,
@@ -328,13 +333,16 @@ final class DataRepository
         array $mmConstraints = [],
         ?SiteLanguage $language = null,
         ?string $parentTable = null,
+        string $mmTableWhere = '',
     ): array {
         if ($parentUids === []) {
             return [];
         }
 
-        if ($this->previewOverlay->workspaceId() > 0) {
-            return $this->findHasManyByMmInWorkspace($foreignTable, $parentUids, $mmTable, $mmParentKey, $mmForeignKey, $mmConstraints, $language, $parentTable);
+        // MM_table_where judges each MM row, which a join can't single out for a record
+        // linked more than once: those relations read the MM rows first, as a workspace does.
+        if ($this->previewOverlay->workspaceId() > 0 || $mmTableWhere !== '') {
+            return $this->findHasManyByMmLinks($foreignTable, $parentUids, $mmTable, $mmParentKey, $mmForeignKey, $mmConstraints, $language, $parentTable, $mmTableWhere);
         }
 
         $qb = $this->queryBuilder($foreignTable);
@@ -404,6 +412,7 @@ final class DataRepository
      * @param list<int>                   $parentUids
      * @param array<string, list<string>> $oppositeUsage     tablename => [fieldnames]
      * @param array<string, scalar>       $extraConstraints  applied as `mm.col = val`
+     * @param string                      $mmTableWhere      the column's TCA `MM_table_where`
      * @return array<int, list<array{table: string, uid: int}>>
      */
     public function findReverseMmRelations(
@@ -411,6 +420,7 @@ final class DataRepository
         string $mmTable,
         array $oppositeUsage,
         array $extraConstraints = [],
+        string $mmTableWhere = '',
     ): array {
         if ($parentUids === [] || $oppositeUsage === []) {
             return [];
@@ -447,6 +457,9 @@ final class DataRepository
         foreach ($extraConstraints as $col => $val) {
             $qb->andWhere($qb->expr()->eq($col, $qb->createNamedParameter($val)));
         }
+        if ($mmTableWhere !== '') {
+            $qb->andWhere(MmTableWhere::clause($qb, $mmTableWhere, $mmTable, 'uid_local'));
+        }
 
         $qb->addOrderBy('uid_local')
             ->addOrderBy('sorting_foreign');
@@ -471,7 +484,7 @@ final class DataRepository
     /**
      * Bulk-fetch hasMany related records via a back-pointer (foreign_field) on the child table.
      * Applies foreign_match_fields as fixed child-table constraints when provided.
-     * Returns [parentUid => [rows]] ordered by the child table's default sorting.
+     * Returns [parentUid => [rows]] in $orderBy order (TCA syntax, see InlineSorting).
      *
      * When $language is provided, only default-language (sys_language_uid IN (0,-1)) rows
      * are fetched and language overlay is applied to the result set.
@@ -487,6 +500,7 @@ final class DataRepository
         ?string $parentTable = null,
         array $foreignMatchFields = [],
         ?SiteLanguage $language = null,
+        string $orderBy = '',
     ): array {
         if ($parentUids === []) {
             return [];
@@ -515,11 +529,17 @@ final class DataRepository
             $condition = $qb->expr()->or($condition, $qb->expr()->in('uid', $qb->createNamedParameter($movedIn, Connection::PARAM_INT_ARRAY)));
         }
         $qb->select('*')->from($foreignTable)->where($condition);
+        $orderings = QueryHelper::parseOrderBy($orderBy);
+        foreach ($orderings as [$field, $direction]) {
+            $qb->addOrderBy((string)$field, $direction);
+        }
 
         $this->applyLanguageConstraintForTable($qb, $foreignTable, $language);
 
         $rows = $this->previewOverlay->rows($foreignTable, $qb->executeQuery()->fetchAllAssociative(), true);
         if ($this->previewOverlay->workspaceId() > 0) {
+            // A version may carry another sorting than its live record.
+            $rows = $this->sortRows($foreignTable, $rows, $orderings);
             $rows = array_filter($rows, static function (array $row) use ($foreignField, $parentUids, $matchFields): bool {
                 foreach ($matchFields as $matchField => $matchValue) {
                     if ((string)($row[$matchField] ?? '') !== (string)$matchValue) {
@@ -545,6 +565,66 @@ final class DataRepository
         }
 
         return $grouped;
+    }
+
+    /**
+     * Stable in-memory sort by parsed ORDER BY pairs, for rows the database did not sort.
+     * Like SQL (MySQL/MariaDB/SQLite): NULL sorts first, integer columns compare as integers,
+     * floating-point columns as floats and all others as case-insensitive strings; a field
+     * qualified with the table name addresses the row's own column.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<array<mixed>> $orderings [field, direction] pairs from QueryHelper::parseOrderBy()
+     * @return list<array<string, mixed>>
+     */
+    private function sortRows(string $table, array $rows, array $orderings): array
+    {
+        $rows = array_values($rows);
+        $keys = [];
+        foreach ($orderings as [$field, $direction]) {
+            $column = (string)$field;
+            if (str_starts_with($column, $table . '.')) {
+                $column = substr($column, \strlen($table) + 1);
+            }
+            $keys[] = [$column, $this->columnKind($table, $column), strtoupper((string)$direction) === 'DESC'];
+        }
+
+        usort($rows, static function (array $a, array $b) use ($keys): int {
+            foreach ($keys as [$column, $kind, $descending]) {
+                $left = $a[$column] ?? null;
+                $right = $b[$column] ?? null;
+                $comparison = match (true) {
+                    $left === null || $right === null => ($left !== null) <=> ($right !== null),
+                    $kind === 'int' => (int)$left <=> (int)$right,
+                    $kind === 'float' => (float)$left <=> (float)$right,
+                    default => strcmp(mb_strtolower((string)$left), mb_strtolower((string)$right)) <=> 0,
+                };
+                if ($comparison !== 0) {
+                    return $descending ? -$comparison : $comparison;
+                }
+            }
+
+            return 0;
+        });
+
+        return $rows;
+    }
+
+    /**
+     * The column exists: the same ORDER BY already ran in SQL.
+     *
+     * @return 'int'|'float'|'string'
+     */
+    private function columnKind(string $table, string $column): string
+    {
+        $type = $this->connectionPool->getConnectionForTable($table)->getSchemaInformation()
+            ->getTableInfo($table)->getColumnInfo($column)->getType();
+
+        return match (true) {
+            $type instanceof IntegerType, $type instanceof SmallIntType, $type instanceof BigIntType => 'int',
+            $type instanceof FloatType, $type instanceof DecimalType => 'float',
+            default => 'string',
+        };
     }
 
     /**
@@ -596,12 +676,13 @@ final class DataRepository
     }
 
     /**
-     * MM relations as the current workspace sees them, see PreviewOverlay::mmLinks().
+     * MM relations read from the MM rows, as the current workspace sees them, see
+     * PreviewOverlay::mmLinks().
      *
      * @param array<int> $parentUids
      * @return array<int, list<array<string, mixed>>>
      */
-    private function findHasManyByMmInWorkspace(
+    private function findHasManyByMmLinks(
         string $foreignTable,
         array $parentUids,
         string $mmTable,
@@ -610,8 +691,9 @@ final class DataRepository
         array $mmConstraints,
         ?SiteLanguage $language,
         ?string $parentTable,
+        string $mmTableWhere,
     ): array {
-        $links = $this->previewOverlay->mmLinks($foreignTable, $parentUids, $mmTable, $mmParentKey, $mmForeignKey, $mmConstraints, $parentTable);
+        $links = $this->previewOverlay->mmLinks($foreignTable, $parentUids, $mmTable, $mmParentKey, $mmForeignKey, $mmConstraints, $parentTable, $mmTableWhere);
         $rows = $this->findByIdsWithOverlay($foreignTable, array_values(array_unique(array_column($links, 1))), $language);
 
         $grouped = [];

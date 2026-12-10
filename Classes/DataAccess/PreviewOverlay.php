@@ -169,6 +169,7 @@ final class PreviewOverlay
      *
      * @param array<int>            $parentUids live uids
      * @param array<string, scalar> $mmConstraints
+     * @param string                $mmTableWhere the column's TCA `MM_table_where`
      * @return list<array{int, int}> pairs of parent and related live uid
      */
     public function mmLinks(
@@ -179,6 +180,7 @@ final class PreviewOverlay
         string $mmForeignKey,
         array $mmConstraints,
         ?string $parentTable,
+        string $mmTableWhere = '',
     ): array {
         $parentUids = array_values(array_unique(array_map(intval(...), $parentUids)));
         if ($parentUids === []) {
@@ -198,6 +200,9 @@ final class PreviewOverlay
             ->orderBy($mmParentKey === 'uid_foreign' ? 'sorting_foreign' : 'sorting');
         foreach ($mmConstraints as $col => $val) {
             $qb->andWhere($qb->expr()->eq($col, $qb->createNamedParameter($val)));
+        }
+        if ($mmTableWhere !== '') {
+            $qb->andWhere(MmTableWhere::clause($qb, $mmTableWhere, $mmTable, $mmParentKey));
         }
         $rows = $qb->executeQuery()->fetchAllAssociative();
 

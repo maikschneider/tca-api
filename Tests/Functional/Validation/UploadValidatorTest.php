@@ -2,15 +2,18 @@
 
 declare(strict_types=1);
 
-namespace MaikSchneider\TcaApi\Tests\Unit\Validation;
+namespace MaikSchneider\TcaApi\Tests\Functional\Validation;
 
 use MaikSchneider\TcaApi\Configuration\UploadDefinition;
 use MaikSchneider\TcaApi\Validation\UploadValidator;
-use PHPUnit\Framework\TestCase;
 use TYPO3\CMS\Core\Http\UploadedFile;
+use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 /**
- * Unit tests for UploadValidator.
+ * Tests for UploadValidator.
+ *
+ * Functional because the wrapped Extbase validators build their error messages
+ * with core services that only the DI container can construct.
  *
  * TYPO3's built-in validators (MimeTypeValidator, FileSizeValidator) read from
  * the actual file on disk via finfo_file(), so each test case writes a temporary
@@ -25,10 +28,12 @@ use TYPO3\CMS\Core\Http\UploadedFile;
  *   - JPEG magic: "\xFF\xD8\xFF\xE0"
  *   - PDF  magic: "%PDF-"
  */
-final class UploadValidatorTest extends TestCase
+final class UploadValidatorTest extends FunctionalTestCase
 {
     private const TABLE  = 'tx_test_upload';
     private const COLUMN = 'file_field';
+
+    protected bool $initializeDatabase = false;
 
     private UploadValidator $validator;
 
@@ -37,14 +42,9 @@ final class UploadValidatorTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->validator = new UploadValidator();
+        parent::setUp();
 
-        // Provide the minimal TYPO3_CONF_VARS entries that FileInfo::getMimeType()
-        // accesses when checking the fileExtensionToMimeType mapping.
-        $GLOBALS['TYPO3_CONF_VARS']['SYS']['FileInfo']['fileExtensionToMimeType'] ??= [];
-        $GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS'][\TYPO3\CMS\Core\Type\File\FileInfo::class]['mimeTypeGuessers'] ??= [];
-        // GFX config used when expanding 'common-image-types'
-        $GLOBALS['TYPO3_CONF_VARS']['GFX']['imagefile_ext'] ??= 'gif,jpg,jpeg,tif,tiff,bmp,pcx,tga,png,pdf,ai,svg,webp,avif';
+        $this->validator = new UploadValidator();
 
         // Reset TCA for test table
         $GLOBALS['TCA'][self::TABLE]['columns'][self::COLUMN]['config'] = [
@@ -60,6 +60,8 @@ final class UploadValidatorTest extends TestCase
                 unlink($path);
             }
         }
+
+        parent::tearDown();
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
