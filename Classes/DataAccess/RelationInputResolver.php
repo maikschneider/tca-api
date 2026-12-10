@@ -105,7 +105,7 @@ final readonly class RelationInputResolver
             // IRI strings (e.g. "/_api/sys-categories/1") on relation columns are resolved to integer UIDs.
             if ($tcaConfig === null || !is_array($value)) {
                 if (is_string($value) && $tcaConfig !== null && ($tcaConfig['foreign_table'] ?? '') !== '') {
-                    $value = $this->iriToUid($value, $apiPrefix) ?? $value;
+                    $value = self::iriToUid($value, $apiPrefix) ?? $value;
                 }
                 $scalarBody[$col] = $value;
                 continue;
@@ -144,7 +144,7 @@ final readonly class RelationInputResolver
                     }
 
                     // Child validation check
-                    $childViolations = $this->validateChildData($childData, $subConfig, $col, $index);
+                    $childViolations = $this->validateChildData($childData, $subConfig, $col, $index, $apiPrefix);
                     if ($childViolations !== []) {
                         array_push($violations, ...$childViolations);
                         continue;
@@ -180,7 +180,7 @@ final readonly class RelationInputResolver
                         }
 
                         // Child validation check
-                        $childViolations = $this->validateChildData($value, $subConfig, $col, null);
+                        $childViolations = $this->validateChildData($value, $subConfig, $col, null, $apiPrefix);
                         if ($childViolations !== []) {
                             array_push($violations, ...$childViolations);
                             continue;
@@ -216,7 +216,7 @@ final readonly class RelationInputResolver
                         }
 
                         // Child validation check
-                        $childViolations = $this->validateChildData($item, $subConfig, $col, $index);
+                        $childViolations = $this->validateChildData($item, $subConfig, $col, $index, $apiPrefix);
                         if ($childViolations !== []) {
                             array_push($violations, ...$childViolations);
                             continue;
@@ -225,7 +225,7 @@ final readonly class RelationInputResolver
                         $ph                              = StringUtility::getUniqueId('NEW');
                         $extraDataMap[$effectiveFt][$ph] = $this->prepareChildData($item, $pid, $ownerUid, $subConfig);
                         $resolvedUids[]                  = $ph;
-                    } elseif (is_string($item) && ($uid = $this->iriToUid($item, $apiPrefix)) !== null) {
+                    } elseif (is_string($item) && ($uid = self::iriToUid($item, $apiPrefix)) !== null) {
                         $resolvedUids[] = $uid;
                     } elseif (MathUtility::canBeInterpretedAsInteger($item)) {
                         $resolvedUids[] = (int)$item;
@@ -303,10 +303,10 @@ final readonly class RelationInputResolver
      * @param int|string|null $index Array index for array paths, null for hasOne
      * @return list<array{propertyPath: string, message: string, code: string}>
      */
-    private function validateChildData(array $childData, ApiDefinition $subConfig, string $col, int|string|null $index): array
+    private function validateChildData(array $childData, ApiDefinition $subConfig, string $col, int|string|null $index, string $apiPrefix): array
     {
         [$typeViolations, $recordType] = RecordTypeGuard::resolve($childData, $subConfig, true);
-        $childViolations = [...$typeViolations, ...$this->fieldValidator->validate($childData, $subConfig, false, $recordType)];
+        $childViolations = [...$typeViolations, ...$this->fieldValidator->validate($childData, $subConfig, false, $recordType, $apiPrefix)];
         if ($childViolations === []) {
             return [];
         }
@@ -465,7 +465,7 @@ final readonly class RelationInputResolver
      * Extract a UID integer from a Hydra IRI like "/_api/articles/42".
      * Returns null when $value does not match the expected pattern.
      */
-    private function iriToUid(string $value, string $apiPrefix): ?int
+    public static function iriToUid(string $value, string $apiPrefix): ?int
     {
         if (!str_starts_with($value, $apiPrefix . '/')) {
             return null;

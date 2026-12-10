@@ -1,0 +1,5 @@
+"sys_category_record_mm"
+,"uid_local","uid_foreign","tablenames","fieldname","sorting","sorting_foreign"
+,1300,1300,"tx_myext_domain_model_article","categories",1,1
+,1302,1300,"tx_myext_domain_model_article","categories",2,2
+,1370,1300,"tx_myext_domain_model_article","categories",3,3

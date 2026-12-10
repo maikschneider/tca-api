@@ -1,0 +1,5 @@
+"tx_myext_domain_model_article"
+,"uid","pid","title","hidden","deleted","tstamp","crdate","sys_language_uid","l18n_parent"
+,1300,1,"Free Article",0,0,1704067200,1704067200,0,0
+,1301,1,"Free Article Untranslated",0,0,1704067200,1704067200,0,0
+,1350,1,"Freier Artikel",0,0,1704067200,1704067200,1,1300

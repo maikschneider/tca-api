@@ -57,6 +57,23 @@ final readonly class GroupAllowedResolver
     }
 
     /**
+     * The tables of a group over several tables (shapes 2 and 3), whose values
+     * name their table; [] for a single-table group or any other column.
+     *
+     * @param array<string, mixed> $fieldConfig The inner TCA `config` array for the column.
+     * @return list<string>
+     */
+    public function resolvePolymorphicTables(array $fieldConfig): array
+    {
+        if (($fieldConfig['type'] ?? null) !== 'group') {
+            return [];
+        }
+        $tables = $this->resolveAllowedTables($fieldConfig);
+
+        return \count($tables) > 1 || $this->isWildcard($fieldConfig) ? $tables : [];
+    }
+
+    /**
      * True when `allowed` is the literal wildcard `*` (after trimming).
      */
     public function isWildcard(array $fieldConfig): bool

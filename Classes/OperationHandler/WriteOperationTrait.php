@@ -91,7 +91,8 @@ trait WriteOperationTrait
         $body          = $this->withoutOtherTypeColumns($body, $config, $targetType);
         $uploadedFiles = $this->withoutOtherTypeColumns($uploadedFiles, $config, $targetType);
 
-        $violations = [...$recordTypeViolations, ...$this->fieldValidator->validate($body, $config, $partial, $targetType)];
+        $apiPrefix  = rtrim((string)$request->getAttribute('tca_api.api_prefix', '/_api'), '/');
+        $violations = [...$recordTypeViolations, ...$this->fieldValidator->validate($body, $config, $partial, $targetType, $apiPrefix)];
         if ($violations !== []) {
             return $this->hydraResponseBuilder->buildValidationError($violations);
         }

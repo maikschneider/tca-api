@@ -9,6 +9,7 @@ use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
 use MaikSchneider\TcaApi\Enum\AccessRole;
 use MaikSchneider\TcaApi\Serializer\RelationSerializer;
 use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 
 /**
  * An embedded record is what the related resource itself serves to anyone for
@@ -156,6 +157,45 @@ final class EmbedAccessTest extends ApiFunctionalTestCase
         $body = $this->decodeResponseBody($this->executeApiRequest('/_api/ea-articles/200'));
 
         self::assertSame(['/_api/ea-colors/1', '/_api/ea-colors/2'], $body['related_colors']);
+    }
+
+    /**
+     * A relation whose related resource doesn't embed renders what it renders
+     * without embed, also for a record that wouldn't resolve: a hidden one.
+     */
+    public function testDisabledRelatedResourceReferencesAHiddenRecordLikeWithoutEmbed(): void
+    {
+        $this->getApiRegistry()->reset();
+        $this->registerColors(['show' => AccessRole::DISABLED, 'list' => AccessRole::DISABLED]);
+        $this->get(ConnectionPool::class)->getConnectionForTable(self::COLOR_TABLE)
+            ->update(self::COLOR_TABLE, ['hidden' => 1], ['uid' => 2]);
+
+        $bodies = [];
+        foreach ([false, ['depth' => 2]] as $embed) {
+            $this->registerResource('ea-articles', [
+                'general' => [
+                    'table'        => self::ARTICLE_TABLE,
+                    'resourceName' => 'ea-articles',
+                    'resourceType' => 'Article',
+                    'operations'   => ['list', 'show'],
+                    'storagePid'   => 1,
+                ],
+                'columns' => [
+                    'title'         => ['groups' => ['list', 'show']],
+                    'color_id'      => ['groups' => ['list', 'show'], 'embed' => $embed],
+                    'related_items' => ['groups' => ['list', 'show'], 'embed' => $embed],
+                ],
+                'order' => ['allowed' => ['uid'], 'default' => ['uid' => 'asc']],
+            ]);
+            $bodies[] = [
+                $this->decodeResponseBody($this->executeApiRequest('/_api/ea-articles/51')),
+                $this->decodeResponseBody($this->executeApiRequest('/_api/ea-articles/203')),
+            ];
+        }
+
+        self::assertSame($bodies[0], $bodies[1]);
+        self::assertSame('/_api/ea-colors/2', $bodies[1][0]['color_id']);
+        self::assertSame(['/_api/ea-colors/2'], $bodies[1][1]['related_items']);
     }
 
     // ── The related resource's operation follows the parent's ────────────────

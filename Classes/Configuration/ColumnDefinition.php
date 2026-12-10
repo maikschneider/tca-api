@@ -120,6 +120,7 @@ final readonly class ColumnDefinition
         'maxLength', 'minLength', 'regex',
         'minValue', 'maxValue',
         'minItems', 'maxItems',
+        'selectItems',
     ];
 
     /**
@@ -271,6 +272,20 @@ final readonly class ColumnDefinition
                             $index,
                             $pattern,
                         ),
+                    );
+                }
+            }
+
+            if ($validatorType === 'selectItems') {
+                $values = $validator['values'] ?? null;
+                if (!\is_array($values) || !array_is_list($values) || array_filter($values, static fn (mixed $value): bool => !\is_int($value) && !\is_string($value)) !== []) {
+                    throw new \InvalidArgumentException(
+                        sprintf('Column config "validators[%s].values" must be a list of strings or integers for selectItems validators.', $index),
+                    );
+                }
+                if (isset($validator['foreignTable']) && (!\is_string($validator['foreignTable']) || $validator['foreignTable'] === '')) {
+                    throw new \InvalidArgumentException(
+                        sprintf('Column config "validators[%s].foreignTable" must be a non-empty table name.', $index),
                     );
                 }
             }

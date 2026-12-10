@@ -1,0 +1,14 @@
+{
+	"name": "maikschneider/tca-api-test-polymorphic-group",
+	"description": "Functional test fixture: group over three tables, one without a resource",
+	"type": "typo3-cms-extension",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"maikschneider/tca-api": "*"
+	},
+	"extra": {
+		"typo3/cms": {
+			"extension-key": "test_polymorphic_group"
+		}
+	}
+}

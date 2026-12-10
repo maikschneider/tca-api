@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MaikSchneider\TcaApi\Tests\Functional\Api\Serialization;
 
+use MaikSchneider\TcaApi\Enum\AccessRole;
 use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
 use MaikSchneider\TcaApi\Tests\Functional\QueryCounting\CountingDriverMiddleware;
 use MaikSchneider\TcaApi\Tests\Functional\QueryCounting\QueryCounter;
@@ -80,6 +81,11 @@ final class RelationQueryCountTest extends ApiFunctionalTestCase
             yield $column . ' embedded' => [$column, ['embed' => true]];
         }
         yield 'related_items_inline embedded two levels' => ['related_items_inline', ['embed' => ['depth' => 2], 'resourceName' => 'qc-colors']];
+
+        // A table without a resource of its own embeds through embed.columns.
+        foreach (['categories' => 'title', 'related_colors' => 'name', 'related_colors_mm_grp' => 'name', 'related_items_inline' => 'name', 'color_id' => 'name'] as $column => $embedColumn) {
+            yield $column . ' embedded with embed.columns' => [$column, ['embed' => ['columns' => [$embedColumn]], 'resourceName' => 'qc-unregistered']];
+        }
     }
 
     #[DataProvider('articleColumnProvider')]
@@ -140,7 +146,64 @@ final class RelationQueryCountTest extends ApiFunctionalTestCase
         self::assertSame(['/_api/qc-categories/3000'], $body['parent_id']['categories']);
     }
 
-    private function registerCategoryResource(): void
+    /** @return iterable<string, array{string, string}> */
+    public static function referenceOnlyRelationProvider(): iterable
+    {
+        foreach (['categories', 'related_colors', 'related_items', 'related_colors_mm_grp', 'related_items_inline', 'color_id'] as $column) {
+            yield $column => ['qc-articles', $column];
+        }
+        yield 'items (reverse MM)' => ['qc-categories', 'items'];
+    }
+
+    /**
+     * A related resource that doesn't embed renders references at any embed depth,
+     * so the relation must cost what it costs without embed: no records are
+     * fetched for an embed that doesn't happen, nor the relations below them.
+     */
+    #[DataProvider('referenceOnlyRelationProvider')]
+    public function testRelationRenderingReferencesCostsTheSameAsWithoutEmbed(string $resource, string $column): void
+    {
+        $this->getApiRegistry()->reset();
+
+        [$plainQueries, $plainBody]       = $this->referenceOnlyResponse($resource, $column, []);
+        [$embeddedQueries, $embeddedBody] = $this->referenceOnlyResponse($resource, $column, ['embed' => ['depth' => 2]]);
+
+        self::assertSame($plainBody, $embeddedBody);
+        self::assertSame($plainQueries, $embeddedQueries);
+    }
+
+    /**
+     * Requests $resource with $column, all other resources not embeddable.
+     *
+     * @return array{int, string} query count and body
+     */
+    private function referenceOnlyResponse(string $resource, string $column, array $columnConfig): array
+    {
+        $notEmbeddable = ['list' => AccessRole::DISABLED, 'show' => AccessRole::DISABLED];
+        $columns       = [$column => ['groups' => ['list', 'show']] + $columnConfig];
+
+        if ($resource === 'qc-categories') {
+            $this->registerArticleResource([], $notEmbeddable);
+            $this->registerCategoryResource(['title' => ['groups' => ['list', 'show']]] + $columns);
+        } else {
+            $this->registerCategoryResource([], $notEmbeddable);
+            $this->registerColorResource($notEmbeddable);
+            $this->registerArticleResource($columns);
+        }
+
+        $path = '/_api/' . $resource;
+        $this->executeApiRequest($path, ['itemsPerPage' => 6]);
+
+        QueryCounter::start();
+        $response = $this->executeApiRequest($path, ['itemsPerPage' => 6]);
+        $queries  = QueryCounter::stop();
+
+        self::assertSame(200, $response->getStatusCode());
+
+        return [$queries, (string)$response->getBody()];
+    }
+
+    private function registerCategoryResource(array $columns = [], array $security = []): void
     {
         $this->registerResource('qc-categories', [
             'general' => [
@@ -150,11 +213,13 @@ final class RelationQueryCountTest extends ApiFunctionalTestCase
                 'operations'      => ['list', 'show'],
                 'maxItemsPerPage' => 100,
             ],
-            'order' => ['allowed' => ['uid'], 'default' => ['uid' => 'asc']],
+            'columns'  => $columns,
+            'security' => $security,
+            'order'    => ['allowed' => ['uid'], 'default' => ['uid' => 'asc']],
         ]);
     }
 
-    private function registerColorResource(): void
+    private function registerColorResource(array $security = []): void
     {
         $this->registerResource('qc-colors', [
             'general' => [
@@ -163,10 +228,11 @@ final class RelationQueryCountTest extends ApiFunctionalTestCase
                 'resourceType' => 'Color',
                 'operations'   => ['list', 'show'],
             ],
+            'security' => $security,
         ]);
     }
 
-    private function registerArticleResource(array $columns = []): void
+    private function registerArticleResource(array $columns = [], array $security = []): void
     {
         $this->registerResource('qc-articles', [
             'general' => [
@@ -176,8 +242,9 @@ final class RelationQueryCountTest extends ApiFunctionalTestCase
                 'operations'      => ['list', 'show'],
                 'maxItemsPerPage' => 100,
             ],
-            'columns' => ['title' => ['groups' => ['list', 'show']]] + $columns,
-            'order'   => ['allowed' => ['uid'], 'default' => ['uid' => 'asc']],
+            'columns'  => ['title' => ['groups' => ['list', 'show']]] + $columns,
+            'security' => $security,
+            'order'    => ['allowed' => ['uid'], 'default' => ['uid' => 'asc']],
         ]);
     }
 
