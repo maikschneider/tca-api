@@ -46,7 +46,7 @@ class GetCollectionHandler implements OperationHandlerInterface
         $order        = (array)$request->getAttribute('tca_api.order', []);
         $fields       = (array)$request->getAttribute('tca_api.fields', []);
 
-        $rejected = $this->rejectUnsortableColumns($order, $config);
+        $rejected = $this->rejectInvalidOrder($order, $config);
         if ($rejected !== null) {
             return $rejected;
         }
@@ -132,12 +132,13 @@ class GetCollectionHandler implements OperationHandlerInterface
     }
 
     /**
-     * Once a resource declares order.allowed, a column outside it is a client
-     * error, not a no-op: silently falling back to the default order returns a
-     * 200 whose row order looks intentional and is not. A resource that declares
-     * nothing states no restriction, so its order parameters stay unchecked.
+     * Once a resource declares order.allowed, a column outside it or a direction
+     * other than asc/desc is a client error, not a no-op: silently falling back
+     * to the default order returns a 200 whose row order looks intentional and
+     * is not. A resource that declares nothing states no restriction, so its
+     * order parameters stay unchecked (and unused).
      */
-    private function rejectUnsortableColumns(array $requested, ApiDefinition $config): ?ResponseInterface
+    private function rejectInvalidOrder(array $requested, ApiDefinition $config): ?ResponseInterface
     {
         if ($config->allowedOrder === []) {
             return null;
@@ -145,16 +146,32 @@ class GetCollectionHandler implements OperationHandlerInterface
 
         $unknown = array_diff(array_keys($requested), $config->allowedOrder);
 
-        if ($unknown === []) {
+        if ($unknown !== []) {
+            return $this->hydraResponseBuilder->buildError(
+                400,
+                sprintf(
+                    'Cannot sort by "%s". Sortable columns are: %s.',
+                    implode('", "', $unknown),
+                    implode(', ', $config->allowedOrder),
+                ),
+                'Bad Request',
+            );
+        }
+
+        $invalid = array_keys(array_filter(
+            $requested,
+            static fn (mixed $direction): bool => !\is_string($direction) || !\in_array(\strtolower($direction), ['asc', 'desc'], true),
+        ));
+
+        if ($invalid === []) {
             return null;
         }
 
         return $this->hydraResponseBuilder->buildError(
             400,
             sprintf(
-                'Cannot sort by "%s". Sortable columns are: %s.',
-                implode('", "', $unknown),
-                implode(', ', $config->allowedOrder),
+                'Invalid sort direction for "%s". Allowed directions are: asc, desc.',
+                implode('", "', $invalid),
             ),
             'Bad Request',
         );
