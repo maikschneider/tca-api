@@ -76,9 +76,13 @@ final class TcaValidatorDeriver
             if (!\is_array($columnRaw) || !\is_array($GLOBALS['TCA'][$table]['columns'][$columnName] ?? null)) {
                 continue;
             }
+            // Without a type, a select accepts the items of every type, so a type
+            // without overrides of its own may still derive narrower validators.
+            $withoutType = self::deriveColumn($table, $columnName, $columnRaw);
             foreach ($types as $recordType => $typeConfig) {
-                if (\is_array($typeConfig['columnsOverrides'][$columnName] ?? null)) {
-                    $recordTypeColumns[(string)$recordType][$columnName] = self::deriveColumn($table, $columnName, $columnRaw, (string)$recordType);
+                $forType = self::deriveColumn($table, $columnName, $columnRaw, (string)$recordType);
+                if (\is_array($typeConfig['columnsOverrides'][$columnName] ?? null) || $forType !== $withoutType) {
+                    $recordTypeColumns[(string)$recordType][$columnName] = $forType;
                 }
             }
         }
@@ -127,7 +131,23 @@ final class TcaValidatorDeriver
             return [];
         }
 
-        return self::deriveValidatorsForType((string)($tcaConfig['type'] ?? ''), $tcaConfig);
+        $validators = self::deriveValidatorsForType((string)($tcaConfig['type'] ?? ''), $tcaConfig);
+
+        if (($tcaConfig['type'] ?? '') === 'select') {
+            $configs = [$tcaConfig];
+            // A record of any type may be written, so accept what any type allows.
+            if ($recordType === null) {
+                foreach (array_keys(\is_array($GLOBALS['TCA'][$table]['types'] ?? null) ? $GLOBALS['TCA'][$table]['types'] : []) as $type) {
+                    $configs[] = RecordTypeFields::columnDefinition($table, $column, (string)$type)['config'] ?? [];
+                }
+            }
+            $selectItems = self::deriveSelectItems($configs);
+            if ($selectItems !== null) {
+                $validators[] = $selectItems;
+            }
+        }
+
+        return $validators;
     }
 
     /**
@@ -185,5 +205,46 @@ final class TcaValidatorDeriver
         }
 
         return $validators;
+    }
+
+    /**
+     * The values a select accepts: its static items, and on a foreign_table select
+     * any uid of that table. Items added at runtime (itemsProcFunc, itemsProcessors,
+     * fileFolderConfig) can't be known here, and allowNonIdValues accepts any value,
+     * so such columns get no check.
+     *
+     * @param list<mixed> $tcaConfigs the column's config, and those of the record types it may be written as
+     * @return array<string, mixed>|null
+     */
+    private static function deriveSelectItems(array $tcaConfigs): ?array
+    {
+        $values = [];
+        foreach ($tcaConfigs as $tcaConfig) {
+            if (!\is_array($tcaConfig)
+                || ($tcaConfig['itemsProcFunc'] ?? '') !== ''
+                || ($tcaConfig['itemsProcessors'] ?? []) !== []
+                || ($tcaConfig['fileFolderConfig']['folder'] ?? '') !== ''
+                || ($tcaConfig['allowNonIdValues'] ?? false)
+            ) {
+                return null;
+            }
+            foreach (\is_array($tcaConfig['items'] ?? null) ? $tcaConfig['items'] : [] as $item) {
+                $value = \is_array($item) ? ($item['value'] ?? null) : null;
+                if ((\is_int($value) || \is_string($value)) && $value !== '--div--' && !\in_array((string)$value, $values, true)) {
+                    $values[] = (string)$value;
+                }
+            }
+        }
+
+        $foreignTable = $tcaConfigs[0]['foreign_table'] ?? '';
+        if (!\is_string($foreignTable) || $foreignTable === '') {
+            if ($values === []) {
+                return null;
+            }
+
+            return ['type' => 'selectItems', 'values' => $values];
+        }
+
+        return ['type' => 'selectItems', 'values' => $values, 'foreignTable' => $foreignTable];
     }
 }

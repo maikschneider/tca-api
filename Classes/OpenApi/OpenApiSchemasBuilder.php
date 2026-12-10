@@ -17,6 +17,7 @@ use MaikSchneider\TcaApi\Tca\RecordTypeFields;
 use MaikSchneider\TcaApi\Tca\RelationCardinality;
 use MaikSchneider\TcaApi\Tca\SqlColumnTypes;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Core\Utility\MathUtility;
 
 final readonly class OpenApiSchemasBuilder
 {
@@ -732,7 +733,7 @@ final readonly class OpenApiSchemasBuilder
 
                 $propSchema = $this->buildPropertySchema($columnDef);
                 $propSchema = array_merge($propSchema, $this->mapValidators($columnDef->validators));
-                $properties[$column] = $propSchema;
+                $properties[$column] = $this->withSelectEnum($propSchema, $columnDef, RecordTypeFields::columnDefinition($config->table, $column, $writeType)['config'] ?? []);
 
                 if ($columnDef->required) {
                     $required[] = $column;
@@ -749,7 +750,7 @@ final readonly class OpenApiSchemasBuilder
 
                 $propSchema = $this->buildPropertySchema($columnDef);
                 $propSchema = array_merge($propSchema, $this->mapValidators($columnDef->validators));
-                $properties[$column] = $propSchema;
+                $properties[$column] = $this->withSelectEnum($propSchema, $columnDef, RecordTypeFields::columnDefinition($config->table, $column)['config'] ?? []);
 
                 if ($columnDef->required) {
                     $required[] = $column;
@@ -825,6 +826,37 @@ final readonly class OpenApiSchemasBuilder
         }
 
         return $constraints;
+    }
+
+    /**
+     * The values a single-value select accepts without a foreign table: its items
+     * and the empty value. A multi-value select also takes lists and comma-separated
+     * strings, and a foreign_table select any existing uid, so neither gets an enum,
+     * nor does a column declared as number or boolean.
+     *
+     * @param array<string, mixed> $tcaConfig
+     */
+    private function withSelectEnum(array $propSchema, ColumnDefinition $columnDef, array $tcaConfig): array
+    {
+        $isMultiValue = ($tcaConfig['type'] ?? null) === 'select'
+            && (($tcaConfig['renderType'] ?? '') !== 'selectSingle' || (int)($tcaConfig['maxitems'] ?? 1) > 1);
+        foreach ($columnDef->validators as $validator) {
+            if (($validator['type'] ?? '') !== 'selectItems' || isset($validator['foreignTable']) || $isMultiValue) {
+                continue;
+            }
+            $values = array_map(strval(...), $validator['values']);
+            if (($propSchema['type'] ?? null) === 'integer') {
+                $values = array_values(array_filter($values, static fn (string $value): bool => $value !== ''));
+                if (array_filter($values, static fn (string $value): bool => !MathUtility::canBeInterpretedAsInteger($value)) !== []) {
+                    return $propSchema;
+                }
+                $propSchema['enum'] = array_map(intval(...), $values);
+            } elseif (($propSchema['type'] ?? null) === 'string') {
+                $propSchema['enum'] = \in_array('', $values, true) ? $values : [...$values, ''];
+            }
+        }
+
+        return $propSchema;
     }
 
     private function stripPhpRegexDelimiters(string $phpPattern): string

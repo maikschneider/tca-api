@@ -5,8 +5,14 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\Validation;
 
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
+use MaikSchneider\TcaApi\DataAccess\RelationInputResolver;
 use MaikSchneider\TcaApi\Loader\TcaValidatorDeriver;
 use Symfony\Component\DependencyInjection\Attribute\TaggedIterator;
+use TYPO3\CMS\Core\Database\Connection;
+use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Core\Utility\MathUtility;
 
 final class FieldValidator
 {
@@ -19,6 +25,7 @@ final class FieldValidator
     public function __construct(
         #[TaggedIterator('tca_api.validator')]
         private readonly iterable $customValidators = [],
+        private readonly ConnectionPool $connectionPool = new ConnectionPool(),
     ) {
     }
 
@@ -29,10 +36,12 @@ final class FieldValidator
      *                      but still validate any field that IS provided.
      * @param string|null $recordType The target record type; on a resource with type
      *                                schemas only that type's columns are validated.
+     * @param string|null $apiPrefix The API prefix of the request, to read IRIs of
+     *                               related records; without it only uids are read.
      *
      * @return list<array{propertyPath: string, message: string, code: string}>
      */
-    public function validate(array $body, ApiDefinition $config, bool $partial = false, ?string $recordType = null): array
+    public function validate(array $body, ApiDefinition $config, bool $partial = false, ?string $recordType = null, ?string $apiPrefix = null): array
     {
         $violations = [];
 
@@ -54,7 +63,7 @@ final class FieldValidator
                 }
                 if ($provided) {
                     foreach ($columnDef->validators as $validatorConfig) {
-                        array_push($violations, ...$this->applyValidator($validatorConfig, $column, $body[$column], $config, $body, $partial));
+                        array_push($violations, ...$this->applyValidator($validatorConfig, $column, $body[$column], $config, $body, $partial, $apiPrefix));
                     }
                 }
             }
@@ -79,7 +88,7 @@ final class FieldValidator
                     continue;
                 }
                 foreach (TcaValidatorDeriver::deriveValidatorsForColumn($config->table, $column, $recordType) as $validatorConfig) {
-                    array_push($violations, ...$this->applyValidator($validatorConfig, $column, $body[$column], $config, $body, $partial));
+                    array_push($violations, ...$this->applyValidator($validatorConfig, $column, $body[$column], $config, $body, $partial, $apiPrefix));
                 }
             }
 
@@ -109,7 +118,7 @@ final class FieldValidator
             // declared validators
             if ($provided) {
                 foreach ($columnDef->validators as $validatorConfig) {
-                    array_push($violations, ...$this->applyValidator($validatorConfig, $column, $body[$column], $config, $body, $partial));
+                    array_push($violations, ...$this->applyValidator($validatorConfig, $column, $body[$column], $config, $body, $partial, $apiPrefix));
                 }
             }
         }
@@ -133,6 +142,7 @@ final class FieldValidator
         ApiDefinition $config,
         array $body,
         bool $partial,
+        ?string $apiPrefix,
     ): array {
         $type = $validatorConfig['type'] ?? '';
 
@@ -149,6 +159,7 @@ final class FieldValidator
             'maxValue'  => $this->validateMaxValue($column, $value, $validatorConfig['max']),
             'minItems'  => $this->validateMinItems($column, $value, (int)$validatorConfig['min']),
             'maxItems'  => $this->validateMaxItems($column, $value, (int)$validatorConfig['max']),
+            'selectItems' => $this->validateSelectItems($column, $value, $validatorConfig, $config, $apiPrefix),
             default     => null,
         };
 
@@ -300,6 +311,101 @@ final class FieldValidator
         }
 
         return null;
+    }
+
+    /**
+     * Every value of a select must be one of its items or, on a foreign_table
+     * select, a uid (or IRI) of a record in that table. Values are split the way
+     * the DataHandler splits them. The empty value, and 0 for "no relation", stay
+     * allowed; nested objects become records of their own and are validated as such.
+     *
+     * @return array{propertyPath: string, message: string, code: string}|null
+     */
+    private function validateSelectItems(string $column, mixed $value, array $validatorConfig, ApiDefinition $config, ?string $apiPrefix): ?array
+    {
+        // RecordTypeGuard checks the type field against the resource's record types instead.
+        if ($config->isRecordTypeScoped() && $column === $config->recordTypeField) {
+            return null;
+        }
+
+        $allowed      = array_values(array_map(strval(...), (array)($validatorConfig['values'] ?? [])));
+        $foreignTable = $validatorConfig['foreignTable'] ?? null;
+        $uids         = [];
+        foreach (\is_array($value) && array_is_list($value) ? $value : [$value] as $item) {
+            if (\is_array($item) && !array_is_list($item) && $foreignTable !== null) {
+                continue;
+            }
+            if ($item !== null && !\is_scalar($item)) {
+                return $this->invalidSelectValue($column, $allowed, $foreignTable);
+            }
+            foreach (self::explodeSelectValue((string)$item) as $selected) {
+                if (\in_array($selected, $allowed, true)) {
+                    continue;
+                }
+                $uid = MathUtility::canBeInterpretedAsInteger($selected)
+                    ? (int)$selected
+                    : ($apiPrefix !== null ? RelationInputResolver::iriToUid($selected, $apiPrefix) : null);
+                if ($foreignTable === null || $uid === null || $uid < 0) {
+                    return $this->invalidSelectValue($column, $allowed, $foreignTable);
+                }
+                if ($uid > 0) {
+                    $uids[$uid] = $uid;
+                }
+            }
+        }
+
+        if ($uids !== [] && !$this->allRecordsExist((string)$foreignTable, array_values($uids))) {
+            return $this->buildViolation($column, "Field '$column' references a record of '$foreignTable' that does not exist.", 'INVALID_VALUE');
+        }
+
+        return null;
+    }
+
+    /**
+     * Mirrors DataHandler::checkValue_group_select_explodeSelectGroupValue().
+     *
+     * @return list<string>
+     */
+    private static function explodeSelectValue(string $value): array
+    {
+        $values = [];
+        foreach (GeneralUtility::trimExplode(',', $value, true) as $part) {
+            $values[] = str_replace(['|', ','], '', rawurldecode(explode('|', $part, 2)[0]));
+        }
+
+        return $values;
+    }
+
+    /**
+     * Existence only, like a record picked in the backend: hidden or scheduled
+     * records and foreign_table_where are not considered.
+     *
+     * @param list<int> $uids
+     */
+    private function allRecordsExist(string $table, array $uids): bool
+    {
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable($table);
+        $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
+
+        return (int)$queryBuilder
+            ->count('uid')
+            ->from($table)
+            ->where($queryBuilder->expr()->in('uid', $queryBuilder->createNamedParameter($uids, Connection::PARAM_INT_ARRAY)))
+            ->executeQuery()
+            ->fetchOne() === \count($uids);
+    }
+
+    /**
+     * @param list<string> $allowed
+     * @return array{propertyPath: string, message: string, code: string}
+     */
+    private function invalidSelectValue(string $column, array $allowed, ?string $foreignTable): array
+    {
+        $message = $foreignTable !== null
+            ? "Field '$column' must be one of its items or a record of '$foreignTable'."
+            : sprintf("Field '%s' must be one of: %s", $column, implode(', ', array_map(static fn (string $value): string => $value === '' ? '""' : $value, $allowed)));
+
+        return $this->buildViolation($column, $message, 'INVALID_VALUE');
     }
 
     /**

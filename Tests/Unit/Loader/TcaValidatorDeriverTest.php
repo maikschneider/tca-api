@@ -6,6 +6,7 @@ namespace MaikSchneider\TcaApi\Tests\Unit\Loader;
 
 use MaikSchneider\TcaApi\Loader\TcaValidatorDeriver;
 use MaikSchneider\TcaApi\Utility\TcaColumnDiscovery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -343,14 +344,14 @@ final class TcaValidatorDeriverTest extends TestCase
     }
 
     #[Test]
-    public function selectTypeDerivesNoValidators(): void
+    public function selectDerivesOnlyTheItemsValidator(): void
     {
         $this->buildGlobalTca('tx_test', 'color', ['config' => ['type' => 'select', 'foreign_table' => 'tx_test_color', 'maxitems' => 5]]);
 
         $raw    = ['general' => ['table' => 'tx_test'], 'columns' => ['color' => []]];
         $result = $this->deriver->deriveForConfig('tx_test', $raw);
 
-        self::assertSame([], $this->validatorsFor($result, 'color'));
+        self::assertSame([['type' => 'selectItems', 'values' => [], 'foreignTable' => 'tx_test_color']], $this->validatorsFor($result, 'color'));
     }
 
     #[Test]
@@ -420,11 +421,68 @@ final class TcaValidatorDeriverTest extends TestCase
     }
 
     #[Test]
-    public function deriveValidatorsForColumnReturnsEmptyForSelect(): void
+    public function deriveValidatorsForColumnReadsTheItemsOfASelect(): void
     {
-        $this->buildGlobalTca('tx_test', 'color', ['config' => ['type' => 'select', 'foreign_table' => 'tx_test_color', 'maxitems' => 5]]);
+        $this->buildGlobalTca('tx_test', 'mode', ['config' => [
+            'type'  => 'select',
+            'items' => [['label' => 'One', 'value' => 'one'], ['label' => 'Group', 'value' => '--div--'], ['label' => 'Two', 'value' => 2]],
+        ]]);
 
-        self::assertSame([], TcaValidatorDeriver::deriveValidatorsForColumn('tx_test', 'color'));
+        self::assertSame([['type' => 'selectItems', 'values' => ['one', '2']]], TcaValidatorDeriver::deriveValidatorsForColumn('tx_test', 'mode'));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function selectsWithRuntimeItems(): iterable
+    {
+        $items = [['label' => 'One', 'value' => 'one']];
+        yield 'itemsProcFunc' => [['type' => 'select', 'items' => $items, 'itemsProcFunc' => 'Vendor\\Items->add']];
+        yield 'itemsProcessors' => [['type' => 'select', 'items' => $items, 'itemsProcessors' => [['class' => 'Vendor\\Items']]]];
+        yield 'fileFolderConfig' => [['type' => 'select', 'items' => $items, 'fileFolderConfig' => ['folder' => 'EXT:foo/Icons/']]];
+        yield 'allowNonIdValues' => [['type' => 'select', 'foreign_table' => 'tx_test_color', 'allowNonIdValues' => true]];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    #[Test]
+    #[DataProvider('selectsWithRuntimeItems')]
+    public function selectWithRuntimeItemsDerivesNoItemsValidator(array $config): void
+    {
+        $this->buildGlobalTca('tx_test', 'mode', ['config' => $config]);
+
+        self::assertSame([], TcaValidatorDeriver::deriveValidatorsForColumn('tx_test', 'mode'));
+    }
+
+    #[Test]
+    public function selectItemsWithoutARecordTypeAreThoseOfAnyType(): void
+    {
+        $this->buildGlobalTca('tx_test', 'mode', ['config' => ['type' => 'select', 'items' => [['label' => 'One', 'value' => 'one']]]]);
+        $GLOBALS['TCA']['tx_test']['types'] = [
+            'a' => ['showitem' => 'mode'],
+            'b' => ['showitem' => 'mode', 'columnsOverrides' => ['mode' => ['config' => ['items' => [1 => ['label' => 'Two', 'value' => 'two']]]]]],
+        ];
+
+        self::assertSame([['type' => 'selectItems', 'values' => ['one', 'two']]], TcaValidatorDeriver::deriveValidatorsForColumn('tx_test', 'mode'));
+        self::assertSame([['type' => 'selectItems', 'values' => ['one']]], TcaValidatorDeriver::deriveValidatorsForColumn('tx_test', 'mode', 'a'));
+        self::assertSame(
+            ['a' => ['mode' => ['validators' => [['type' => 'selectItems', 'values' => ['one']]]]], 'b' => ['mode' => ['validators' => [['type' => 'selectItems', 'values' => ['one', 'two']]]]]],
+            $this->deriver->deriveRecordTypeColumns('tx_test', ['columns' => ['mode' => []]]),
+        );
+    }
+
+    #[Test]
+    public function selectItemsOfATypeWithRuntimeItemsSkipTheCheckWithoutARecordType(): void
+    {
+        $this->buildGlobalTca('tx_test', 'mode', ['config' => ['type' => 'select', 'items' => [['label' => 'One', 'value' => 'one']]]]);
+        $GLOBALS['TCA']['tx_test']['types'] = [
+            'a' => ['showitem' => 'mode'],
+            'b' => ['showitem' => 'mode', 'columnsOverrides' => ['mode' => ['config' => ['itemsProcFunc' => 'Vendor\\Items->add']]]],
+        ];
+
+        self::assertSame([], TcaValidatorDeriver::deriveValidatorsForColumn('tx_test', 'mode'));
+        self::assertSame([['type' => 'selectItems', 'values' => ['one']]], TcaValidatorDeriver::deriveValidatorsForColumn('tx_test', 'mode', 'a'));
     }
 
     #[Test]
