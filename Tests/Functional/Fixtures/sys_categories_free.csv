@@ -1,0 +1,11 @@
+"sys_category"
+,"uid","pid","title","hidden","deleted","parent","sys_language_uid","l10n_parent"
+,1300,0,"Free One",0,0,0,0,0
+,1301,0,"Free Two",0,0,1302,0,0
+,1302,0,"Free Three",0,0,0,0,0
+,1303,0,"Free Four",0,0,0,0,0
+,1350,0,"Frei Eins",0,0,0,1,1300
+,1351,0,"Frei Zwei",0,0,1302,1,1301
+,1353,0,"Frei Vier",1,0,0,1,1303
+,1360,0,"Nur Deutsch",0,0,0,1,0
+,1370,0,"Alle Sprachen",0,0,0,-1,0
