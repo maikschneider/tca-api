@@ -8,6 +8,7 @@ use MaikSchneider\TcaApi\Configuration\ApiDefinition;
 use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
 use MaikSchneider\TcaApi\Configuration\StoragePidResolver;
 use MaikSchneider\TcaApi\DataAccess\DataRepository;
+use MaikSchneider\TcaApi\DataAccess\MmTableWhere;
 use MaikSchneider\TcaApi\Enum\AccessRole;
 use MaikSchneider\TcaApi\Registry\ApiRegistry;
 use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
@@ -313,6 +314,7 @@ final class RelationSerializer
                 $fieldConfig['MM_match_fields'] ?? [],
                 $language,
                 $parentTable,
+                MmTableWhere::of($fieldConfig),
             );
             return $grouped[$parentUid] ?? [];
         }

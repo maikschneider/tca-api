@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MaikSchneider\TcaApi\Filter;
 
+use MaikSchneider\TcaApi\DataAccess\MmTableWhere;
 use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
 
 /**
@@ -60,6 +61,7 @@ final readonly class RelationResolver
                 mmSourceKey: $hasOpposite ? 'uid_foreign' : 'uid_local',
                 mmTargetKey: $hasOpposite ? 'uid_local' : 'uid_foreign',
                 mmMatch: \is_array($config['MM_match_fields'] ?? null) ? $config['MM_match_fields'] : [],
+                mmTableWhere: MmTableWhere::of($config),
             );
         }
 
