@@ -11,6 +11,7 @@ use MaikSchneider\TcaApi\DataAccess\DataRepository;
 use MaikSchneider\TcaApi\Enum\AccessRole;
 use MaikSchneider\TcaApi\Registry\ApiRegistry;
 use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
+use MaikSchneider\TcaApi\Tca\InlineSorting;
 use MaikSchneider\TcaApi\Utility\UidListParser;
 use TYPO3\CMS\Core\Schema\Field\FieldTypeInterface;
 use TYPO3\CMS\Core\Schema\Field\GroupFieldType;
@@ -325,6 +326,7 @@ final class RelationSerializer
                 $parentTable,
                 $fieldConfig['foreign_match_fields'] ?? [],
                 $language,
+                InlineSorting::orderBy($foreignTable, $fieldConfig),
             );
             return $grouped[$parentUid] ?? [];
         }
