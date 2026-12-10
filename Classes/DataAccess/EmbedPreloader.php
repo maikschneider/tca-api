@@ -6,7 +6,6 @@ namespace MaikSchneider\TcaApi\DataAccess;
 
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
 use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
-use MaikSchneider\TcaApi\Registry\ApiRegistry;
 use MaikSchneider\TcaApi\Serializer\RelationSerializer;
 use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
 use TYPO3\CMS\Core\Schema\Field\FileFieldType;
@@ -44,7 +43,7 @@ final class EmbedPreloader
         private readonly TcaSchemaFactory $schemaFactory,
         private readonly GroupAllowedResolver $groupAllowedResolver,
         private readonly FileReferencePreloader $fileReferencePreloader,
-        private readonly ApiRegistry $apiRegistry,
+        private readonly RelationSerializer $relationSerializer,
     ) {
     }
 
@@ -125,8 +124,8 @@ final class EmbedPreloader
             }
 
             $columnDepth = $depth >= 0 ? $depth : $columnDef->embedDepth();
-            $embedded    = $columnDepth > 0;
             $fieldConfig = $field->getConfiguration();
+            $hasOne      = false;
             $polymorphic = false;
 
             // type=group: preload single-table groups like a UID list; multi-table uses prefixed format.
@@ -156,11 +155,7 @@ final class EmbedPreloader
                 }
 
                 if ($field->getRelationshipType()->hasOne()) {
-                    // Rendered as an IRI straight from the foreign key — nothing to fetch.
-                    if (!$embedded) {
-                        continue;
-                    }
-
+                    $hasOne   = true;
                     $children = [];
                     foreach ($rows as $row) {
                         $fk = (int)($row[$column] ?? 0);
@@ -187,17 +182,25 @@ final class EmbedPreloader
                 }
             }
 
-            // Polymorphic groups render IRIs from the stored items alone; their rows
-            // are only needed when embedded. Every other row set is fetched either way
-            // because the serializer drops references to records that do not resolve.
-            if ($embedded || !$polymorphic) {
-                foreach ($children as $childTable => $uidSet) {
+            // References of hasOne relations and polymorphic groups render from the
+            // stored values alone, so their rows are only needed when embedded. Every
+            // other row set is fetched either way because the serializer drops
+            // references to records that do not resolve.
+            foreach ($children as $childTable => $uidSet) {
+                // Same config resolution as RelationSerializer and GroupFieldSerializer.
+                $childConfig = $columnDepth > 0
+                    ? ($this->relationSerializer->resolveRelatedConfig($childTable, $config, $polymorphic ? null : $columnDef, $preloaded)
+                        ?? RelationSerializer::buildDefaultConfig($childTable, $polymorphic ? null : $columnDef))
+                    : null;
+                $embedded = $childConfig !== null && $this->relationSerializer->embeds($childConfig, $columnDef, $operation);
+
+                if ($embedded || !($hasOne || $polymorphic)) {
                     $uidsByTable[$childTable] = ($uidsByTable[$childTable] ?? []) + $uidSet;
                 }
-            }
 
-            if ($embedded && $children !== []) {
-                $embeds[] = [$columnDef, $columnDepth - 1, $children, $polymorphic];
+                if ($embedded) {
+                    $embeds[] = [$columnDef, $childConfig, $columnDepth - 1, $childTable, $uidSet];
+                }
             }
         }
 
@@ -212,17 +215,10 @@ final class EmbedPreloader
             $preloaded['rows'][$foreignTable] = ($preloaded['rows'][$foreignTable] ?? []) + $fetched;
         }
 
-        foreach ($embeds as [$columnDef, $childDepth, $children, $polymorphic]) {
-            foreach ($children as $childTable => $uidSet) {
-                // Same config resolution as RelationSerializer and GroupFieldSerializer.
-                $childConfig = $polymorphic
-                    ? ($this->apiRegistry->getRelated($childTable, $config, null, $preloaded['__allowedResources']) ?? RelationSerializer::buildDefaultConfig($childTable))
-                    : ($this->apiRegistry->getRelated($childTable, $config, $columnDef->resourceName, $preloaded['__allowedResources']) ?? RelationSerializer::buildDefaultConfig($childTable, $columnDef));
+        foreach ($embeds as [$columnDef, $childConfig, $childDepth, $childTable, $uidSet]) {
+            $childRows = array_values(array_intersect_key($preloaded['rows'][$childTable] ?? [], $uidSet));
 
-                $childRows = array_values(array_intersect_key($preloaded['rows'][$childTable] ?? [], $uidSet));
-
-                $this->preloadRows($preloaded, $childRows, $childConfig, $childDepth, $columnDef->embedColumns(), RelationSerializer::embedOperation($operation));
-            }
+            $this->preloadRows($preloaded, $childRows, $childConfig, $childDepth, $columnDef->embedColumns(), RelationSerializer::embedOperation($operation));
         }
     }
 

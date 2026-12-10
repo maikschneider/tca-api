@@ -57,15 +57,11 @@ final class RelationSerializer
      */
     public function mayEmbed(ApiDefinition $relatedConfig, array $relatedRow, ColumnDefinition $columnDef, string $parentOperation): bool
     {
-        $registered = $this->apiRegistry->get($relatedConfig->resourceName);
-        if ($registered?->table !== $relatedConfig->table) {
-            $registered = null;
-        }
-
-        if (!self::embedsResource($registered, $columnDef, self::embedOperation($parentOperation))) {
+        if (!$this->embeds($relatedConfig, $columnDef, $parentOperation)) {
             return false;
         }
 
+        $registered = $this->registeredResource($relatedConfig);
         if ($registered === null) {
             return true;
         }
@@ -81,7 +77,17 @@ final class RelationSerializer
 
     /**
      * The record-independent part of mayEmbed(): whether records of the related
-     * resource embed at all for the given operation.
+     * resource can embed through this relation at all. When they can't, the
+     * relation renders references at any embed depth, so EmbedPreloader asks the
+     * same before it fetches records to embed.
+     */
+    public function embeds(ApiDefinition $relatedConfig, ColumnDefinition $columnDef, string $parentOperation): bool
+    {
+        return self::embedsResource($this->registeredResource($relatedConfig), $columnDef, self::embedOperation($parentOperation));
+    }
+
+    /**
+     * Whether records of the related resource embed at all for the given operation.
      *
      * @param ApiDefinition|null $registered the related table's registered resource, null if it has none
      */
@@ -93,6 +99,14 @@ final class RelationSerializer
 
         return !$registered->isUserInfo()
             && $registered->readRole($embedOperation) === AccessRole::PUBLIC;
+    }
+
+    /** The registered resource behind a related config, null for a table without one. */
+    private function registeredResource(ApiDefinition $relatedConfig): ?ApiDefinition
+    {
+        $registered = $this->apiRegistry->get($relatedConfig->resourceName);
+
+        return $registered?->table === $relatedConfig->table ? $registered : null;
     }
 
     /** Whether the related resource serves only some of the table's records, by page or record type. */
@@ -159,7 +173,7 @@ final class RelationSerializer
         $resourceName = $columnDef->resourceName ?? ($relatedConfig->resourceName ?? $foreignTable);
         $resourceType = $columnDef->resourceType ?? ($relatedConfig->resourceType ?? $foreignTable);
 
-        if ($effectiveDepth <= 0 || isset($visited[$foreignTable . ':' . $fkValue]) || $relatedConfig === null) {
+        if ($effectiveDepth <= 0 || isset($visited[$foreignTable . ':' . $fkValue]) || $relatedConfig === null || !$this->embeds($relatedConfig, $columnDef, $operation)) {
             return self::reference($relatedConfig, $resourceName, $fkValue, $apiPrefix);
         }
 
@@ -244,7 +258,7 @@ final class RelationSerializer
         $resourceName = $columnDef->resourceName ?? ($relatedConfig->resourceName ?? $foreignTable);
         $resourceType = $columnDef->resourceType ?? ($relatedConfig->resourceType ?? $foreignTable);
 
-        if ($effectiveDepth <= 0) {
+        if ($effectiveDepth <= 0 || !$this->embeds($relatedConfig, $columnDef, $operation)) {
             return array_map(fn (array $r) => self::reference($relatedConfig, $resourceName, (int)$r['uid'], $apiPrefix), $relatedRows);
         }
 

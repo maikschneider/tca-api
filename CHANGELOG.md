@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Relations that render references no longer fetch the related records.** A relation with `embed` whose related table has no resource and no `embed.columns`, or whose resource isn't `PUBLIC` for the operation, renders references since 2.4.0, but its records and their relations were still read, e.g. 3 extra queries per list for an `embed.depth` of 3 over such tables. It now costs the queries of the same relation without `embed`. A to-one relation or a group over several tables now also references a hidden or deleted record the way it does without `embed`, instead of rendering `null` or leaving it out. Flush the TCA API cache after updating ([#368](https://github.com/maikschneider/tca-api/issues/368)).
+
 ### Fixed
 
 - **An invalid sort direction answers `400` instead of `500`.** On a resource with `order.allowed`, `?order[title][]=asc` (an array as direction) failed with a `TypeError`, and any other direction than `asc`/`desc` silently sorted ascending. Both now answer `400 Bad Request` with a `hydra:Error` naming the column, like an unsortable column; `asc` and `desc` stay case-insensitive. Flush the TCA API cache after updating ([#364](https://github.com/maikschneider/tca-api/issues/364)).
