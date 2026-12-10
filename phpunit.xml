@@ -6,6 +6,7 @@
     cacheDirectory=".phpunit.cache"
     colors="true"
     defaultTestSuite="Functional"
+    failOnWarning="true"
 >
     <source>
         <include>
