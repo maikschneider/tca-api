@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Backend edits invalidate the response cache through its cache group.** The cache is in the group `pages` since [#362](https://github.com/maikschneider/tca-api/issues/362), so DataHandler already flushes the tags of a changed record and of `cacheTag:…` commands in it, like in the page cache. `CacheInvalidationHook` (`clearCachePostProc`) flushed the same tags a second time and is removed. If you set `cacheConfigurations['tca_api']['groups']` without `pages`, flush the cache yourself after backend edits.
+
 ### Fixed
 
 - **Nested objects in a list no longer trigger "Array to string conversion".** A `create` or `update` with a list of nested objects on a relation column, such as new inline children, wrote the records but raised a PHP warning, which a TYPO3 context that turns warnings into exceptions (Development) answered with `500`. The writable columns are now picked without normalizing their values ([#370](https://github.com/maikschneider/tca-api/issues/370)).
+- **`cache:flush` empties the response cache.** The `tca_api` cache declared no cache group, and `typo3 cache:flush` only flushes groups that some cache declares, so cached responses survived a deploy or a manual flush. The cache is now in the group `pages`, like core's page cache, so `cache:flush`, `cache:flush --group=pages` and "Flush frontend caches" empty it. Groups an integrator set in `cacheConfigurations['tca_api']['groups']` are kept ([#362](https://github.com/maikschneider/tca-api/issues/362)).
 - **An invalid sort direction answers `400` instead of `500`.** On a resource with `order.allowed`, `?order[title][]=asc` (an array as direction) failed with a `TypeError`, and any other direction than `asc`/`desc` silently sorted ascending. Both now answer `400 Bad Request` with a `hydra:Error` naming the column, like an unsortable column; `asc` and `desc` stay case-insensitive. Flush the TCA API cache after updating ([#364](https://github.com/maikschneider/tca-api/issues/364)).
 - **MM relations read from the opposite side follow its order.** Columns with `MM_opposite_field`, such as `type: category` fields, were ordered by the MM table's `sorting` (the order on the owning side) instead of `sorting_foreign`, so `categories` could differ from the order shown in the backend. As in core, the opposite side now uses `sorting_foreign`, for embedded records and IRIs alike, in live and preview reads; the owning side is unchanged. Flush the TCA API cache after updating ([#113](https://github.com/maikschneider/tca-api/issues/113)).
 

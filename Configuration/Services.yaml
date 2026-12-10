@@ -34,11 +34,6 @@ services:
   MaikSchneider\TcaApi\Cache\CacheTagCollector:
     public: true
 
-  MaikSchneider\TcaApi\Cache\CacheInvalidationHook:
-    public: true
-    arguments:
-      $cache: '@cache.tca_api'
-
   MaikSchneider\TcaApi\Cache\WriteCacheInvalidationListener:
     public: true
     arguments:

@@ -11,11 +11,10 @@ use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 
 /**
- * DataHandler calls clearCachePostProc from two places with differently shaped
- * tags: a map of tag => true after a record change, and a plain list of tags
- * from clear_cacheCmd() (TCEMAIN.clearCacheCmd, cacheTag:… commands).
+ * DataHandler flushes the tags of changed records and of clear-cache commands in
+ * all caches of the group "pages", which includes the API response cache.
  */
-final class CacheInvalidationHookTest extends ApiFunctionalTestCase
+final class BackendCacheInvalidationTest extends ApiFunctionalTestCase
 {
     private const ARTICLE_TABLE = 'tx_myext_domain_model_article';
 
