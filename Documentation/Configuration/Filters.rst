@@ -42,9 +42,10 @@ Built-in filter classes
        ``partial``), ``negate``, ``separator``, ``maxValues``
    * - ``MmFilter``
      - Subquery via MM intermediate table
-     - ``mm_table``, ``mm_local_key``, ``mm_foreign_key``, ``mm_constraints``
-       (derived from TCA when omitted), ``match`` (``any`` | ``all``, default
-       ``any``), ``negate``, ``separator``, ``maxValues``
+     - ``mm_table``, ``mm_local_key``, ``mm_foreign_key``, ``mm_constraints``,
+       ``mm_table_where`` (derived from TCA when ``mm_table`` is omitted),
+       ``match`` (``any`` | ``all``, default ``any``), ``negate``,
+       ``separator``, ``maxValues``
 
 ``negate``, ``separator`` and ``maxValues`` are described under
 :ref:`filters-multiple-values`. The supported ``type`` options and TCA type

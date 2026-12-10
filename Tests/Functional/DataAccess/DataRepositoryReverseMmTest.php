@@ -53,7 +53,7 @@ final class DataRepositoryReverseMmTest extends ApiFunctionalTestCase
         self::assertSame('array', $reflection->getReturnType()?->__toString());
 
         $params = $reflection->getParameters();
-        self::assertCount(4, $params, 'findReverseMmRelations expects 4 parameters');
+        self::assertCount(5, $params, 'findReverseMmRelations expects 5 parameters');
 
         self::assertSame('parentUids', $params[0]->getName());
         self::assertSame('array', $params[0]->getType()?->__toString());
@@ -68,6 +68,10 @@ final class DataRepositoryReverseMmTest extends ApiFunctionalTestCase
         self::assertSame('array', $params[3]->getType()?->__toString());
         self::assertTrue($params[3]->isDefaultValueAvailable(), 'extraConstraints must be optional');
         self::assertSame([], $params[3]->getDefaultValue());
+
+        self::assertSame('mmTableWhere', $params[4]->getName());
+        self::assertSame('string', $params[4]->getType()?->__toString());
+        self::assertSame('', $params[4]->getDefaultValue());
     }
 
     // ── ISC-12: empty-input short circuits ─────────────────────────────────────
