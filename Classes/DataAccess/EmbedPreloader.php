@@ -8,6 +8,7 @@ use MaikSchneider\TcaApi\Configuration\ApiDefinition;
 use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
 use MaikSchneider\TcaApi\Serializer\RelationSerializer;
 use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
+use MaikSchneider\TcaApi\Tca\InlineSorting;
 use TYPO3\CMS\Core\Schema\Field\FileFieldType;
 use TYPO3\CMS\Core\Schema\Field\GroupFieldType;
 use TYPO3\CMS\Core\Schema\Field\RelationalFieldTypeInterface;
@@ -176,6 +177,7 @@ final class EmbedPreloader
                         $fieldConfig['foreign_table_field'] ?? null,
                         $fieldConfig['foreign_match_fields'] ?? [],
                         $language,
+                        InlineSorting::orderBy($foreignTable, $fieldConfig),
                     );
                 } else {
                     $children = $this->collectUidListRelations($preloaded, $table, $column, $foreignTable, $rows);
@@ -256,6 +258,7 @@ final class EmbedPreloader
             $fieldConfig['MM'],
             $oppositeUsage,
             $fieldConfig['MM_match_fields'] ?? [],
+            MmTableWhere::of($fieldConfig),
         );
 
         $children = [];
@@ -288,6 +291,7 @@ final class EmbedPreloader
             $fieldConfig['MM_match_fields'] ?? [],
             $language,
             $table,
+            MmTableWhere::of($fieldConfig),
         );
 
         return $this->storeRelatedRows($preloaded, $table, $column, $foreignTable, $parentUids, $grouped);
@@ -298,7 +302,7 @@ final class EmbedPreloader
      *
      * @return array<string, array<int, true>> related UIDs by table
      */
-    private function preloadForeignField(array &$preloaded, string $table, string $column, string $foreignTable, string $foreignField, array $parentUids, ?string $foreignTableField, array $foreignMatchFields, ?SiteLanguage $language): array
+    private function preloadForeignField(array &$preloaded, string $table, string $column, string $foreignTable, string $foreignField, array $parentUids, ?string $foreignTableField, array $foreignMatchFields, ?SiteLanguage $language, string $orderBy): array
     {
         $grouped = $this->dataRepository->findHasManyByForeignField(
             $foreignTable,
@@ -308,6 +312,7 @@ final class EmbedPreloader
             $table,
             $foreignMatchFields,
             $language,
+            $orderBy,
         );
 
         return $this->storeRelatedRows($preloaded, $table, $column, $foreignTable, $parentUids, $grouped);

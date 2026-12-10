@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\Filter;
 
 use Doctrine\DBAL\ParameterType;
+use MaikSchneider\TcaApi\DataAccess\MmTableWhere;
 use MaikSchneider\TcaApi\DataAccess\PreviewOverlay;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
@@ -153,6 +154,9 @@ final class RelationSubqueryBuilder
             foreach ($hop->mmMatch as $col => $val) {
                 $sub->andWhere($sub->expr()->eq($mmAlias . '.' . $col, $sub->quote((string)$val)));
             }
+            if ($hop->mmTableWhere !== '') {
+                $sub->andWhere(MmTableWhere::joinedClause($sub, $hop->mmTableWhere, (string)$hop->mmTable, $mmAlias, (string)$hop->mmSourceKey, (string)$hop->mmTargetKey, $hop->mmMatch));
+            }
 
             return $sub->getSQL();
         }
@@ -259,7 +263,7 @@ final class RelationSubqueryBuilder
                 array_map(intval(...), $mm->executeQuery()->fetchFirstColumn()),
             )));
 
-            $links = $this->previewOverlay->mmLinks($hop->targetTable, $candidates, (string)$hop->mmTable, (string)$hop->mmSourceKey, (string)$hop->mmTargetKey, $hop->mmMatch, $hop->sourceTable);
+            $links = $this->previewOverlay->mmLinks($hop->targetTable, $candidates, (string)$hop->mmTable, (string)$hop->mmSourceKey, (string)$hop->mmTargetKey, $hop->mmMatch, $hop->sourceTable, $hop->mmTableWhere);
 
             return array_values(array_unique(array_column(
                 array_filter($links, static fn (array $link): bool => \in_array($link[1], $uids, true)),

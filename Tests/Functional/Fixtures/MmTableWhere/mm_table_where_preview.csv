@@ -1,0 +1,18 @@
+"tx_testpreview_item"
+,"uid","pid","title","sorting","t3ver_oid","t3ver_wsid","t3ver_state","deleted"
+,8400,1,"MTW Item A",1,0,0,0,0
+,8401,1,"MTW Item B",2,0,0,0,0
+,8402,1,"MTW Item B in workspace",2,8401,1,0,0
+"tx_testpreview_tag"
+,"uid","pid","title","hidden","t3ver_oid","t3ver_wsid","t3ver_state","deleted"
+,8400,1,"MTW Tag A",0,0,0,0,0
+,8401,1,"MTW Tag B",0,0,0,0,0
+"tx_testpreview_item_tag_mm"
+,"uid_local","uid_foreign","sorting","sorting_foreign"
+,8400,8400,1,1
+,8400,8401,100,1
+,8401,8401,1,2
+,8401,8400,2,100
+,8401,8400,100,4
+,8402,8400,1,2
+,8402,8401,100,3
