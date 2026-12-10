@@ -308,7 +308,7 @@ final class OpenApiSchemasBuilderTest extends TestCase
     }
 
     #[Test]
-    public function polymorphicGroupProducesIriOrTypedNodeItems(): void
+    public function polymorphicGroupItemsNameTheTypeOfEachTargetWithoutResource(): void
     {
         $GLOBALS['TCA']['test_table'] = [
             'ctrl' => [],
@@ -320,8 +320,69 @@ final class OpenApiSchemasBuilderTest extends TestCase
         $config = $this->makeConfig(['related' => ['groups' => ['list', 'show']]]);
         $items = $this->builder->build([$config])['TestRead']['properties']['related']['items'];
 
-        self::assertSame('iri-reference', $items['oneOf'][0]['format']);
+        self::assertSame(['propertyName' => '@type'], $items['discriminator']);
+        self::assertSame(
+            [['Pages'], ['TtContent']],
+            array_map(static fn (array $node): array => $node['properties']['@type']['enum'], $items['oneOf']),
+        );
         self::assertSame(['@type', 'uid'], $items['oneOf'][1]['required']);
+    }
+
+    #[Test]
+    public function polymorphicGroupTargetsSharingATypeYieldOneNode(): void
+    {
+        $GLOBALS['TCA']['test_table'] = [
+            'ctrl' => [],
+            'columns' => [
+                'related' => ['config' => ['type' => 'group', 'allowed' => 'pages,tt_content']],
+            ],
+        ];
+        $shared = static fn (string $table, string $name): ApiDefinition => ApiDefinition::fromArray([
+            'general' => ['table' => $table, 'resourceName' => $name, 'resourceType' => 'Shared', 'operations' => ['list']],
+        ]);
+
+        $config = $this->makeConfig(['related' => ['groups' => ['list', 'show']]]);
+        $items = $this->builder->build([$config, $shared('pages', 'shared-pages'), $shared('tt_content', 'shared-content')])['TestRead']['properties']['related']['items'];
+
+        self::assertSame(
+            [
+                'type'       => 'object',
+                'properties' => ['@type' => ['type' => 'string', 'enum' => ['Shared']], 'uid' => ['type' => 'integer']],
+                'required'   => ['@type', 'uid'],
+            ],
+            $items,
+        );
+    }
+
+    #[Test]
+    public function polymorphicGroupTargetsSharingATypeKeepSchemasThatDifferOnlyInNumericStrings(): void
+    {
+        $GLOBALS['TCA']['test_table'] = [
+            'ctrl' => [],
+            'columns' => [
+                'related' => ['config' => ['type' => 'group', 'allowed' => 'tx_a,tx_b']],
+            ],
+        ];
+        $resources = [$this->makeConfig(['related' => ['groups' => ['list', 'show'], 'embed' => ['depth' => 2]]])];
+        // tx_a and tx_b share the type "Shared"; their records embed a record of type "1" and "01".
+        foreach (['tx_a' => 'tx_one', 'tx_b' => 'tx_zero_one'] as $table => $nested) {
+            $GLOBALS['TCA'][$table] = ['ctrl' => [], 'columns' => ['ref' => ['config' => ['type' => 'select', 'foreign_table' => $nested]]]];
+            $GLOBALS['TCA'][$nested] = ['ctrl' => [], 'columns' => []];
+            $resources[] = ApiDefinition::fromArray([
+                'general' => ['table' => $table, 'resourceName' => $table, 'resourceType' => 'Shared', 'operations' => ['list']],
+                'columns' => ['ref' => ['groups' => ['list', 'show'], 'embed' => true]],
+            ]);
+            $resources[] = ApiDefinition::fromArray([
+                'general' => ['table' => $nested, 'resourceName' => $nested, 'resourceType' => $nested === 'tx_one' ? '1' : '01', 'operations' => ['list']],
+            ]);
+        }
+
+        $items = $this->builder->build($resources)['TestRead']['properties']['related']['items'];
+
+        self::assertSame(
+            ['1', '01'],
+            array_map(static fn (array $schema): string => $schema['properties']['ref']['items']['oneOf'][0]['properties']['@type']['example'], $items['anyOf']),
+        );
     }
 
     #[Test]
