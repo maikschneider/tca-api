@@ -224,6 +224,10 @@ Bulk preloading is fully supported: collection requests issue one ``SELECT``
 per referenced table regardless of how many parent rows exist, avoiding N+1
 queries.
 
+A single-table group with ``prepend_tname`` stores the same prefixed format
+(``pages_23``). As in core, such a value is read like the plain uid, and an
+entry naming another table is skipped.
+
 Writing nested objects
 ======================
 
