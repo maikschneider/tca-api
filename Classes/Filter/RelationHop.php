@@ -37,6 +37,7 @@ final readonly class RelationHop
      * @param string|null          $mmSourceKey        MM column holding the source-table UID (kind=mm).
      * @param string|null          $mmTargetKey        MM column holding the target-table UID (kind=mm).
      * @param array<string, mixed> $mmMatch            MM_match_fields constraints applied on the MM table (kind=mm).
+     * @param string               $mmTableWhere       MM_table_where of the column (kind=mm).
      * @param string|null          $foreignField       Column on the child table holding the source UID (kind=inline).
      * @param string|null          $foreignTableField  Column on the child table holding the source table name (kind=inline).
      * @param array<string, mixed> $foreignMatchFields Discriminator constraints on the child table (kind=inline).
@@ -53,6 +54,7 @@ final readonly class RelationHop
         public ?string $foreignField = null,
         public ?string $foreignTableField = null,
         public array $foreignMatchFields = [],
+        public string $mmTableWhere = '',
     ) {
     }
 
@@ -71,6 +73,7 @@ final readonly class RelationHop
         string $mmSourceKey,
         string $mmTargetKey,
         array $mmMatch = [],
+        string $mmTableWhere = '',
     ): self {
         return new self(
             self::KIND_MM,
@@ -80,6 +83,7 @@ final readonly class RelationHop
             mmSourceKey: $mmSourceKey,
             mmTargetKey: $mmTargetKey,
             mmMatch: $mmMatch,
+            mmTableWhere: $mmTableWhere,
         );
     }
 

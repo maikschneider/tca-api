@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\Tests\Functional\Api\Collection;
 
 use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Functional tests for collection ordering query parameters.
@@ -78,5 +79,37 @@ final class CollectionSortingTest extends ApiFunctionalTestCase
 
         self::assertSame(400, $response->getStatusCode());
         self::assertStringContainsString('bodytext', $body['hydra:description']);
+    }
+
+    public function testOrderDirectionIsCaseInsensitive(): void
+    {
+        $response = $this->executeApiRequest('/_api/articles', ['order' => ['title' => 'DESC']]);
+        $titles = array_column($this->decodeResponseBody($response)['hydra:member'], 'title');
+
+        self::assertSame(['Third Article', 'Second Article', 'First Article'], $titles);
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function invalidDirectionProvider(): array
+    {
+        return [
+            'array' => [['asc']],
+            'unknown string' => ['up'],
+            'empty string' => [''],
+        ];
+    }
+
+    #[DataProvider('invalidDirectionProvider')]
+    public function testInvalidOrderDirectionIsRejected(mixed $direction): void
+    {
+        $response = $this->executeApiRequest('/_api/articles', ['order' => ['title' => $direction]]);
+        $body = $this->decodeResponseBody($response);
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame('hydra:Error', $body['@type']);
+        self::assertStringContainsString('"title"', $body['hydra:description']);
+        self::assertStringContainsString('asc, desc', $body['hydra:description']);
     }
 }
