@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Backend edits invalidate the response cache through its cache group.** The cache is in the group `pages` since [#362](https://github.com/maikschneider/tca-api/issues/362), so DataHandler already flushes the tags of a changed record and of `cacheTag:…` commands in it, like in the page cache. `CacheInvalidationHook` (`clearCachePostProc`) flushed the same tags a second time and is removed. If you set `cacheConfigurations['tca_api']['groups']` without `pages`, flush the cache yourself after backend edits.
+
 ### Fixed
 
 - **`cache:flush` empties the response cache.** The `tca_api` cache declared no cache group, and `typo3 cache:flush` only flushes groups that some cache declares, so cached responses survived a deploy or a manual flush. The cache is now in the group `pages`, like core's page cache, so `cache:flush`, `cache:flush --group=pages` and "Flush frontend caches" empty it. Groups an integrator set in `cacheConfigurations['tca_api']['groups']` are kept ([#362](https://github.com/maikschneider/tca-api/issues/362)).

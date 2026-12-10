@@ -215,10 +215,12 @@ Cache invalidation
 Cache entries are invalidated automatically from two sources, so cached
 responses stay in sync no matter how a record changes:
 
-*   **TYPO3 backend edits** — a DataHandler hook (``clearCachePostProc``) flushes
-    all cached responses tagged with the affected table name whenever a record is
-    created, updated, or deleted through the backend. Clear-cache commands with
-    explicit tags (``TCEMAIN.clearCacheCmd = cacheTag:…``) flush those tags too.
+*   **TYPO3 backend edits** — the ``tca_api`` cache is in the cache group
+    ``pages``, so DataHandler flushes it like the page cache: whenever a record is
+    created, updated, or deleted through the backend, all cached responses tagged
+    with the affected table (``{table}``) or record (``{table}_{uid}``) are
+    flushed. Clear-cache commands with explicit tags
+    (``TCEMAIN.clearCacheCmd = cacheTag:…``) flush those tags too.
 *   **API write operations** (``POST``, ``PUT``, ``PATCH``, ``DELETE``) — each
     write dispatches an ``AfterWriteEvent`` and ``WriteCacheInvalidationListener``
     flushes the affected tags: ``create`` flushes the table tag (``{table}``);
@@ -232,7 +234,9 @@ Cache backend
 The extension registers the ``tca_api`` cache in the cache group ``pages``, so
 ``typo3 cache:flush``, ``cache:flush --group=pages`` and "Flush frontend caches"
 in the backend empty it. Groups you set in ``cacheConfigurations['tca_api']``
-are kept. The backend defaults to TYPO3's ``Typo3DatabaseBackend`` (tables
+are kept; without ``pages`` among them, backend edits no longer invalidate
+cached responses and you have to flush the cache yourself. The backend
+defaults to TYPO3's ``Typo3DatabaseBackend`` (tables
 ``cf_tca_api`` / ``cf_tca_api_tags``). For production use, configure a faster
 backend in :file:`config/system/settings.php` (or :file:`LocalConfiguration.php`):
 
