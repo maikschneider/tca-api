@@ -7,6 +7,7 @@ namespace MaikSchneider\TcaApi\Serializer;
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
 use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
 use MaikSchneider\TcaApi\DataAccess\DataRepository;
+use MaikSchneider\TcaApi\DataAccess\MmTableWhere;
 use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
 use MaikSchneider\TcaApi\Utility\UidListParser;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -94,7 +95,7 @@ final readonly class GroupFieldSerializer
                 return [];
             }
 
-            $grouped = $this->dataRepository->findReverseMmRelations([$uid], $fieldConfig['MM'], $oppositeUsage, $fieldConfig['MM_match_fields'] ?? []);
+            $grouped = $this->dataRepository->findReverseMmRelations([$uid], $fieldConfig['MM'], $oppositeUsage, $fieldConfig['MM_match_fields'] ?? [], MmTableWhere::of($fieldConfig));
             $items = $grouped[$uid] ?? [];
         }
 
@@ -137,6 +138,7 @@ final readonly class GroupFieldSerializer
                 $fieldConfig['MM_match_fields'] ?? [],
                 $language,
                 $config->table,
+                MmTableWhere::of($fieldConfig),
             );
             $relatedRows = $grouped[$uid] ?? [];
         } else {
