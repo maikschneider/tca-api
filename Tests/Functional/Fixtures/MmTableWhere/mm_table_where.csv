@@ -1,7 +1,7 @@
 "tx_myext_domain_model_article"
 ,"uid","pid","title","color_id","hidden","deleted","tstamp","crdate","related_colors_mm_grp","categories"
-,8300,1,"MTW Article A",0,0,0,1704067200,1704067200,2,0
-,8301,1,"MTW Article B",0,0,0,1704067200,1704067200,2,0
+,8310,1,"MTW Article A",0,0,0,1704067200,1704067200,2,0
+,8311,1,"MTW Article B",0,0,0,1704067200,1704067200,2,0
 "tx_myext_domain_model_color"
 ,"uid","pid","name","hidden","deleted"
 ,3300,1,"MTW Color A",0,0
@@ -12,13 +12,13 @@
 ,3301,1,"MTW Category B",0,0,0
 "tx_myext_article_colors_mm"
 ,"uid_local","uid_foreign","sorting","sorting_foreign"
-,8300,3300,1,1
-,8300,3301,100,1
-,8301,3300,1,100
-,8301,3301,2,2
+,8310,3300,1,1
+,8310,3301,100,1
+,8311,3300,1,100
+,8311,3301,2,2
 "sys_category_record_mm"
 ,"uid_local","uid_foreign","tablenames","fieldname","sorting","sorting_foreign"
-,3300,8300,"tx_myext_domain_model_article","categories",1,1
-,3300,8301,"tx_myext_domain_model_article","categories",100,1
-,3301,8300,"tx_myext_domain_model_article","categories",1,100
-,3301,8300,"tx_myext_domain_model_article","other_categories",1,1
+,3300,8310,"tx_myext_domain_model_article","categories",1,1
+,3300,8311,"tx_myext_domain_model_article","categories",100,1
+,3301,8310,"tx_myext_domain_model_article","categories",1,100
+,3301,8310,"tx_myext_domain_model_article","other_categories",1,1

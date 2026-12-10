@@ -24,12 +24,12 @@ use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequestCon
  *
  * The test_mm_table_where fixture extension drops MM rows with a `sorting` (owning side)
  * or `sorting_foreign` (opposite side) of 100 or more. Fixture (MmTableWhere/mm_table_where.csv):
- *   Article 8300 → related_colors_mm_grp: 3300, 3301 (sorting 100)
- *   Article 8301 → related_colors_mm_grp: 3300, 3301
- *   Color 3300 → articles_mm_grp (opposite): 8300, 8301 (sorting_foreign 100)
- *   Article 8300 → categories (opposite): 3300, 3301 (sorting_foreign 100; the row of another
+ *   Article 8310 → related_colors_mm_grp: 3300, 3301 (sorting 100)
+ *   Article 8311 → related_colors_mm_grp: 3300, 3301
+ *   Color 3300 → articles_mm_grp (opposite): 8310, 8311 (sorting_foreign 100)
+ *   Article 8310 → categories (opposite): 3300, 3301 (sorting_foreign 100; the row of another
  *     field for the same pair passes)
- *   Category 3300 → items (wildcard): article 8300, article 8301 (sorting 100); the clause
+ *   Category 3300 → items (wildcard): article 8310, article 8311 (sorting 100); the clause
  *     also drops every item of a category with an `other_categories` row (3301)
  *
  * The colors' clause quotes the marker, the categories' clause uses it in a subquery.
@@ -57,11 +57,11 @@ final class MmTableWhereTest extends ApiFunctionalTestCase
     public static function relationProvider(): array
     {
         return [
-            'owning side'                 => ['mtw-articles', 8300, 'related_colors_mm_grp', [3300]],
-            'owning side, all rows match' => ['mtw-articles', 8301, 'related_colors_mm_grp', [3300, 3301]],
-            'opposite side'               => ['mtw-colors', 3300, 'articles_mm_grp', [8300]],
-            'opposite side, match fields' => ['mtw-articles', 8300, 'categories', [3300]],
-            'wildcard opposite usage'     => ['mtw-categories', 3300, 'items', [8300]],
+            'owning side'                 => ['mtw-articles', 8310, 'related_colors_mm_grp', [3300]],
+            'owning side, all rows match' => ['mtw-articles', 8311, 'related_colors_mm_grp', [3300, 3301]],
+            'opposite side'               => ['mtw-colors', 3300, 'articles_mm_grp', [8310]],
+            'opposite side, match fields' => ['mtw-articles', 8310, 'categories', [3300]],
+            'wildcard opposite usage'     => ['mtw-categories', 3300, 'items', [8310]],
         ];
     }
 
@@ -133,7 +133,7 @@ final class MmTableWhereTest extends ApiFunctionalTestCase
 
         $body = $this->decodeResponseBody($this->executeApiRequest('/_api/mtw-articles', ['filters' => ['related_colors_mm_grp' => 3301]]));
 
-        self::assertSame([8301], array_column($body['hydra:member'], 'uid'));
+        self::assertSame([8311], array_column($body['hydra:member'], 'uid'));
     }
 
     #[Test]
@@ -143,7 +143,7 @@ final class MmTableWhereTest extends ApiFunctionalTestCase
 
         $body = $this->decodeResponseBody($this->executeApiRequest('/_api/mtw-articles', ['filters' => ['related_colors_mm_grp.name' => 'MTW Color B']]));
 
-        self::assertSame([8301], array_column($body['hydra:member'], 'uid'));
+        self::assertSame([8311], array_column($body['hydra:member'], 'uid'));
     }
 
     /**
