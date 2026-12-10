@@ -9,6 +9,7 @@ use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
 use MaikSchneider\TcaApi\Dispatcher\RequestContext;
 use MaikSchneider\TcaApi\Registry\ApiRegistry;
 use MaikSchneider\TcaApi\Serializer\RelationSerializer;
+use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
 use MaikSchneider\TcaApi\Tca\RelationCardinality;
 
 final class HydraApiDocumentationBuilder
@@ -219,9 +220,12 @@ final class HydraApiDocumentationBuilder
             // getFieldNameFromSchema() resolves the human-readable display field.
             $schemaId = ($name === $tcaLabelColumn) ? 'schema:name' : 'schema:' . $name;
 
-            $related = $this->findRelatedResource($config, $name, $column);
+            $groupTables = (new GroupAllowedResolver())->resolvePolymorphicTables($GLOBALS['TCA'][$config->table]['columns'][$name]['config'] ?? []);
+            $related = $groupTables === [] ? $this->findRelatedResource($config, $name, $column) : null;
 
-            if ($related?->isAddressable() === true) {
+            if ($groupTables !== []) {
+                $hydraProperty = $this->polymorphicGroupProperty($config, $name, $schemaId, $groupTables);
+            } elseif ($related?->isAddressable() === true) {
                 $hydraProperty = [
                     '@id' => $schemaId,
                     '@type' => ['hydra:Link'],
@@ -292,6 +296,37 @@ final class HydraApiDocumentationBuilder
         $tcaConfig = $GLOBALS['TCA'][$table]['columns'][$column]['config'] ?? [];
 
         return RelationCardinality::isHasOne($tcaConfig);
+    }
+
+    /**
+     * A polymorphic group ranges over the classes of its targets, resolved as the
+     * serializer resolves them; a target without a documented resource renders blank
+     * nodes of an undocumented type. It links only when every target has an item endpoint.
+     *
+     * @param list<string> $tables
+     * @return array<string, mixed>
+     */
+    private function polymorphicGroupProperty(ApiDefinition $config, string $column, string $schemaId, array $tables): array
+    {
+        $ranges = [];
+        $linked = true;
+        foreach ($tables as $table) {
+            $related  = $table === $config->table ? ApiRegistry::pickRelated([$config]) : ($this->relatedByTable[$table] ?? null);
+            $ranges[] = $related !== null ? '#' . $related->resourceType : 'rdfs:Resource';
+            $linked   = $linked && $related?->isAddressable() === true;
+        }
+        $ranges = array_values(array_unique($ranges));
+
+        return [
+            '@id' => $schemaId,
+            '@type' => $linked ? ['hydra:Link'] : 'rdf:Property',
+            'rdfs:label' => $column,
+            'domain' => '#' . $config->resourceType,
+            'range' => \count($ranges) === 1 ? $ranges[0] : [
+                '@type' => 'owl:Class',
+                'owl:unionOf' => ['@list' => array_map(static fn (string $range): array => ['@id' => $range], $ranges)],
+            ],
+        ];
     }
 
     /** A type=group column holding one record, such as pages.shortcut. */

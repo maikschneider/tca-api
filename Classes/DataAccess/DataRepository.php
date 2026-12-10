@@ -752,26 +752,19 @@ final class DataRepository
 
     private function applyLanguageConstraint(QueryBuilder $qb, ApiDefinition $config, ?SiteLanguage $language, string $alias = ''): void
     {
-        if ($config->languageMode === 'ignore' || $language === null) {
+        if ($config->languageMode === 'ignore') {
             return;
         }
 
-        $languageField = $this->languageField($config->table);
-        if ($languageField === null) {
-            return;
-        }
-
-        $col = $alias !== '' ? $alias . '.' . $languageField : $languageField;
-        $qb->andWhere($qb->expr()->in(
-            $col,
-            $qb->createNamedParameter([0, -1], Connection::PARAM_INT_ARRAY),
-        ));
+        $this->applyLanguageConstraintForTable($qb, $config->table, $language, $alias);
     }
 
     /**
-     * Apply language constraint for a foreign table (used by MM/foreignField queries).
-     * Restricts to default-language rows (sys_language_uid IN (0, -1)) when a non-default
-     * language is active and the table supports translations.
+     * Restricts to default-language rows (sys_language_uid IN (0, -1)), which the overlay
+     * then translates. Under fallbackType free, as in the frontend, only records in the
+     * requested language or in all languages: a default-language row only if a translation
+     * is visible (it carries the record's uid), and records that exist in that language only.
+     * Pages are overlaid like fallback.
      */
     private function applyLanguageConstraintForTable(QueryBuilder $qb, string $table, ?SiteLanguage $language, string $alias = ''): void
     {
@@ -785,9 +778,52 @@ final class DataRepository
         }
 
         $col = $alias !== '' ? $alias . '.' . $languageField : $languageField;
-        $qb->andWhere($qb->expr()->in(
-            $col,
-            $qb->createNamedParameter([0, -1], Connection::PARAM_INT_ARRAY),
+        if (!$this->readsFreeMode($table, $language)) {
+            $qb->andWhere($qb->expr()->in(
+                $col,
+                $qb->createNamedParameter([0, -1], Connection::PARAM_INT_ARRAY),
+            ));
+
+            return;
+        }
+
+        $languageId = $qb->createNamedParameter($language->getLanguageId(), Connection::PARAM_INT);
+        $parentField = $this->translationParentField($table);
+        if ($parentField === null) {
+            $qb->andWhere($qb->expr()->in($col, [$languageId, -1]));
+
+            return;
+        }
+
+        $outer = $alias !== '' ? $alias : $table;
+        $ofRecord = $qb->expr()->eq('translation.' . $parentField, $qb->quoteIdentifier($outer . '.uid'));
+        if ($this->previewOverlay->workspaceId() > 0 && ($GLOBALS['TCA'][$table]['ctrl']['versioningWS'] ?? false)) {
+            // A record moved in the workspace is selected through its move pointer.
+            $ofRecord = $qb->expr()->or($ofRecord, $qb->expr()->and(
+                $qb->expr()->gt($outer . '.t3ver_oid', 0),
+                $qb->expr()->eq('translation.' . $parentField, $qb->quoteIdentifier($outer . '.t3ver_oid')),
+            ));
+        }
+        $translations = $this->connectionPool->getQueryBuilderForTable($table);
+        // Same restrictions as the record itself, so a hidden translation hides it.
+        $translations->setRestrictions($qb->getRestrictions());
+        $translations->select('translation.uid')
+            ->from($table, 'translation')
+            ->where(
+                $qb->expr()->eq('translation.' . $languageField, $languageId),
+                $ofRecord,
+            );
+
+        $qb->andWhere($qb->expr()->or(
+            $qb->expr()->eq($col, -1),
+            $qb->expr()->and(
+                $qb->expr()->eq($col, $languageId),
+                $qb->expr()->eq($alias !== '' ? $alias . '.' . $parentField : $parentField, 0),
+            ),
+            $qb->expr()->and(
+                $qb->expr()->eq($col, 0),
+                'EXISTS (' . $translations->getSQL() . ')',
+            ),
         ));
     }
 
@@ -820,7 +856,8 @@ final class DataRepository
         foreach ($rows as $row) {
             // Records flagged "all languages" (sys_language_uid = -1) are visible in every
             // language and are never translated — exempt from strict drop and overlay.
-            if (isset($row[$languageField]) && (int)$row[$languageField] === -1) {
+            // So are records that exist in the requested language only (fallbackType free).
+            if (isset($row[$languageField]) && \in_array((int)$row[$languageField], [-1, $language->getLanguageId()], true)) {
                 $overlaid[] = $row;
                 continue;
             }
@@ -834,7 +871,7 @@ final class DataRepository
                 continue;
             }
 
-            if ($fallbackType === 'strict') {
+            if ($fallbackType === 'strict' || $this->readsFreeMode($table, $language)) {
                 continue;
             }
 
@@ -842,6 +879,12 @@ final class DataRepository
         }
 
         return $overlaid;
+    }
+
+    private function readsFreeMode(string $table, SiteLanguage $language): bool
+    {
+        // Core overlays pages whatever the fallbackType is.
+        return $table !== 'pages' && $language->getLanguageId() !== 0 && $language->getFallbackType() === 'free';
     }
 
     /**

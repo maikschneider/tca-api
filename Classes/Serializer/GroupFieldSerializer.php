@@ -188,12 +188,20 @@ final readonly class GroupFieldSerializer
         $newVisited = $visited + [$config->table . ':' . $uid => true];
         $result     = [];
 
-        // Group items by table for efficient row resolution from the preloaded pool
+        // Resolve rows per table from the preloaded pool, fetching the missing ones in
+        // bulk; tables whose records don't embed render references without a row.
+        $relatedConfigs = $embeds = [];
         $rowsByTable = [];
         $missingByTable = [];
-        foreach ($items as $item) {
-            $table = $item['table'];
-            $itemUid = $item['uid'];
+        foreach ($items as ['table' => $table, 'uid' => $itemUid]) {
+            if (!isset($relatedConfigs[$table])) {
+                $relatedConfigs[$table] = $relationSerializer->resolveRelatedConfig($table, $config, null, $preloaded)
+                    ?? RelationSerializer::buildDefaultConfig($table);
+                $embeds[$table] = $relationSerializer->embeds($relatedConfigs[$table], $columnDef, $operation);
+            }
+            if (!$embeds[$table]) {
+                continue;
+            }
             if (isset($preloaded['rows'][$table][$itemUid])) {
                 $rowsByTable[$table][$itemUid] = $preloaded['rows'][$table][$itemUid];
             } else {
@@ -214,13 +222,10 @@ final readonly class GroupFieldSerializer
             $table   = $item['table'];
             $itemUid = $item['uid'];
 
-            $relatedConfig = $relationSerializer->resolveRelatedConfig($table, $config, null, $preloaded);
-            if ($relatedConfig === null) {
-                $relatedConfig = RelationSerializer::buildDefaultConfig($table);
-            }
-            $resourceName = $relatedConfig->resourceName;
+            $relatedConfig = $relatedConfigs[$table];
+            $resourceName  = $relatedConfig->resourceName;
 
-            if (isset($newVisited[$table . ':' . $itemUid])) {
+            if (!$embeds[$table] || isset($newVisited[$table . ':' . $itemUid])) {
                 $result[] = $this->reference($relatedConfig, $table, $itemUid, $apiPrefix);
                 continue;
             }

@@ -12,6 +12,7 @@ use MaikSchneider\TcaApi\Serializer\Processing\RouteEnhancerProcessor;
 use MaikSchneider\TcaApi\Serializer\Processing\TypoLinkProcessor;
 use MaikSchneider\TcaApi\Serializer\RelationSerializer;
 use MaikSchneider\TcaApi\Serializer\ResourceSerializer;
+use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
 use MaikSchneider\TcaApi\Tca\RecordTypeFields;
 use MaikSchneider\TcaApi\Tca\RelationCardinality;
 use MaikSchneider\TcaApi\Tca\SqlColumnTypes;
@@ -429,7 +430,8 @@ final readonly class OpenApiSchemasBuilder
      * Schema of one related record with the embed depth the serializer applies:
      * a reference once the depth is used up, and for a record embedded with
      * "embed.columns" the related resource's read schema cut down to those
-     * columns. Null for polymorphic relations, handled by the existing group schemas.
+     * columns. A group over several tables gets polymorphicItemSchema(), other
+     * relations without a single related table null.
      *
      * An embedded record is cut short to a reference only when it is already on the
      * embed path (RelationSerializer's $visited, keyed by table and uid), so the
@@ -447,25 +449,59 @@ final readonly class OpenApiSchemasBuilder
      */
     private function relatedRecordSchema(array $tcaConfig, ColumnDefinition $columnDef, ApiDefinition $config, array $resources, int $remainingDepth, array $ancestorTables, bool $hasOne): ?array
     {
+        $table = $this->relatedTable($tcaConfig);
+        if ($table === null) {
+            $tables = (new GroupAllowedResolver())->resolvePolymorphicTables($tcaConfig);
+            return $tables !== []
+                ? $this->polymorphicItemSchema($tables, $columnDef, $config, $resources, $remainingDepth, $ancestorTables)
+                : null;
+        }
+
         $depth = $remainingDepth >= 0 ? $remainingDepth : $columnDef->embedDepth();
         if ($depth <= 0) {
             return $this->referenceSchema($tcaConfig, $columnDef, $config, $resources);
         }
 
-        $table = $this->relatedTable($tcaConfig);
-        if ($table === null) {
-            return null;
-        }
-
         $embedPath  = [...$ancestorTables, $config->table];
-        $registered = $this->relatedConfig($table, $columnDef, $config, $resources);
-        $embedsList = RelationSerializer::embedsResource($registered, $columnDef, 'list');
-        $embedsShow = RelationSerializer::embedsResource($registered, $columnDef, 'show');
-        if (!$embedsList && !$embedsShow) {
+        $registered = $this->relatedConfig($table, $columnDef->resourceName, $config, $resources);
+        [$embedded, $referenced] = $this->embeddedRecordSchema(
+            $table,
+            $registered,
+            $registered ?? RelationSerializer::buildDefaultConfig($table, $columnDef),
+            $columnDef,
+            $resources,
+            $depth,
+            $embedPath,
+            $hasOne ? $ancestorTables : $embedPath,
+        );
+        if ($embedded === null) {
             return $this->referenceSchema($tcaConfig, $columnDef, $config, $resources);
         }
 
-        $related    = $registered ?? RelationSerializer::buildDefaultConfig($table, $columnDef);
+        return $referenced
+            ? ['oneOf' => [$embedded, $this->referenceSchema($tcaConfig, $columnDef, $config, $resources)]]
+            : $embedded;
+    }
+
+    /**
+     * The embedded record of a related table, and whether a reference may render
+     * in its place; null if its records never embed.
+     *
+     * @param ApiDefinition|null        $registered the related table's resource, see relatedConfig()
+     * @param ApiDefinition             $related    the resource the record is serialized with
+     * @param list<list<ApiDefinition>> $resources
+     * @param list<string>              $embedPath  tables of the records the related one is embedded in
+     * @param list<string>              $cyclePath  tables whose records are cut short to a reference
+     * @return array{array<string, mixed>|null, bool}
+     */
+    private function embeddedRecordSchema(string $table, ?ApiDefinition $registered, ApiDefinition $related, ColumnDefinition $columnDef, array $resources, int $depth, array $embedPath, array $cyclePath): array
+    {
+        $embedsList = RelationSerializer::embedsResource($registered, $columnDef, 'list');
+        $embedsShow = RelationSerializer::embedsResource($registered, $columnDef, 'show');
+        if (!$embedsList && !$embedsShow) {
+            return [null, true];
+        }
+
         $readSchema = $this->buildReadSchema($related, $resources, $depth - 1, null, $embedPath);
         $properties = $columnDef->embedColumns() === []
             ? $readSchema['properties']
@@ -477,13 +513,81 @@ final readonly class OpenApiSchemasBuilder
             unset($properties['@id']);
         }
 
-        $embedded = ['type' => 'object', 'properties' => $properties];
         $alwaysEmbedded = $embedsList && $embedsShow && ($registered === null || !RelationSerializer::isScoped($registered));
-        if ($alwaysEmbedded && !\in_array($table, $hasOne ? $ancestorTables : $embedPath, true)) {
-            return $embedded;
+
+        return [['type' => 'object', 'properties' => $properties], !$alwaysEmbedded || \in_array($table, $cyclePath, true)];
+    }
+
+    /**
+     * Item of a group over several tables, as GroupFieldSerializer renders it: per
+     * target table the IRI, or a node naming the type where the target has no item
+     * endpoint, and the embedded record where it embeds. Targets resolve as there,
+     * without the column's resourceName. Records are told apart by "@type".
+     *
+     * @param list<string>              $tables
+     * @param list<list<ApiDefinition>> $resources
+     * @param list<string>              $ancestorTables
+     */
+    private function polymorphicItemSchema(array $tables, ColumnDefinition $columnDef, ApiDefinition $config, array $resources, int $remainingDepth, array $ancestorTables): array
+    {
+        $depth     = $remainingDepth >= 0 ? $remainingDepth : $columnDef->embedDepth();
+        $embedPath = [...$ancestorTables, $config->table];
+
+        $iris = $nodes = [];
+        foreach ($tables as $table) {
+            $registered = $this->relatedConfig($table, null, $config, $resources);
+            $type       = ['type' => 'string', 'enum' => [$registered->resourceType ?? RelationSerializer::defaultResourceType($table)]];
+
+            [$embedded, $referenced] = $depth > 0
+                ? $this->embeddedRecordSchema($table, $registered, $registered ?? RelationSerializer::buildDefaultConfig($table), $columnDef, $resources, $depth, $embedPath, $embedPath)
+                : [null, true];
+            if ($embedded !== null) {
+                $embedded['properties']['@type'] = $type;
+                $nodes[] = $embedded + ['required' => ['@type', 'uid']];
+            }
+            if (!$referenced) {
+                continue;
+            }
+            if ($registered?->isAddressable() === true) {
+                $iris[] = self::iriSchema($registered);
+            } elseif ($embedded === null) {
+                // An embedded record's schema admits this node already.
+                $nodes[] = ['type' => 'object', 'properties' => ['@type' => $type, 'uid' => ['type' => 'integer']], 'required' => ['@type', 'uid']];
+            }
         }
 
-        return ['oneOf' => [$embedded, $this->referenceSchema($tcaConfig, $columnDef, $config, $resources)]];
+        $nodes = self::groupByType($nodes);
+        if (\count($nodes) > 1) {
+            $nodes = [['oneOf' => $nodes, 'discriminator' => ['propertyName' => '@type']]];
+        }
+        $branches = [...$iris, ...$nodes];
+
+        return \count($branches) === 1 ? $branches[0] : ['oneOf' => $branches];
+    }
+
+    /**
+     * One schema per "@type": targets may share a resourceType, and their records
+     * cannot be told apart then, so their schemas combine with anyOf.
+     *
+     * @param list<array<string, mixed>> $nodes
+     * @return list<array<string, mixed>>
+     */
+    private static function groupByType(array $nodes): array
+    {
+        $byType = [];
+        foreach ($nodes as $node) {
+            $byType[$node['properties']['@type']['enum'][0]][] = $node;
+        }
+
+        return array_values(array_map(static function (array $schemas): array {
+            $unique = [];
+            foreach ($schemas as $schema) {
+                if (!\in_array($schema, $unique, true)) {
+                    $unique[] = $schema;
+                }
+            }
+            return \count($unique) === 1 ? $unique[0] : ['anyOf' => $unique];
+        }, $byType));
     }
 
     /**
@@ -507,14 +611,24 @@ final readonly class OpenApiSchemasBuilder
             ]]];
         }
 
-        $related = $this->relatedConfig($table, $columnDef, $config, $resources);
+        $related = $this->relatedConfig($table, $columnDef->resourceName, $config, $resources);
         if ($related?->isAddressable() !== true) {
             return ['type' => 'integer'];
         }
 
-        // Name the target, for generators (x-resource) and validators (pattern). The
-        // pattern matches the end of the IRI, whatever API or language prefix precedes it.
-        return $iri + [
+        return self::iriSchema($related);
+    }
+
+    /**
+     * IRI of a record of an addressable resource. It names the target, for generators
+     * (x-resource) and validators (pattern); the pattern matches the end of the IRI,
+     * whatever API or language prefix precedes it.
+     */
+    private static function iriSchema(ApiDefinition $related): array
+    {
+        return [
+            'type'       => 'string',
+            'format'     => 'iri-reference',
             'pattern'    => '/' . self::escapeRegex($related->resourceName) . '/[0-9]+$',
             'x-resource' => $related->resourceName,
         ];
@@ -542,13 +656,14 @@ final readonly class OpenApiSchemasBuilder
     /**
      * Same resolution as ApiRegistry::getRelated(), over the resources this spec documents.
      *
+     * @param string|null               $resourceName the relation's explicit resource, if any
      * @param list<list<ApiDefinition>> $resources
      */
-    private function relatedConfig(string $table, ColumnDefinition $columnDef, ApiDefinition $config, array $resources): ?ApiDefinition
+    private function relatedConfig(string $table, ?string $resourceName, ApiDefinition $config, array $resources): ?ApiDefinition
     {
-        if ($columnDef->resourceName !== null) {
+        if ($resourceName !== null) {
             foreach (array_merge(...$resources) as $resource) {
-                if ($resource->resourceName === $columnDef->resourceName) {
+                if ($resource->resourceName === $resourceName) {
                     return $resource;
                 }
             }
