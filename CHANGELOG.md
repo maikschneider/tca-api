@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Relations that render references no longer fetch the related records.** A relation with `embed` whose related table has no resource and no `embed.columns`, or whose resource isn't `PUBLIC` for the operation, renders references since 2.4.0, but its records and their relations were still read, e.g. 3 extra queries per list for an `embed.depth` of 3 over such tables. It now costs the queries of the same relation without `embed`. A to-one relation or a group over several tables now also references a hidden or deleted record the way it does without `embed`, instead of rendering `null` or leaving it out. Flush the TCA API cache after updating ([#368](https://github.com/maikschneider/tca-api/issues/368)).
 - **Backend edits invalidate the response cache through its cache group.** The cache is in the group `pages` since [#362](https://github.com/maikschneider/tca-api/issues/362), so DataHandler already flushes the tags of a changed record and of `cacheTag:…` commands in it, like in the page cache. `CacheInvalidationHook` (`clearCachePostProc`) flushed the same tags a second time and is removed. If you set `cacheConfigurations['tca_api']['groups']` without `pages`, flush the cache yourself after backend edits.
 
 ### Fixed
