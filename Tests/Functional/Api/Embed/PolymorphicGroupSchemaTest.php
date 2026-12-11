@@ -88,6 +88,38 @@ final class PolymorphicGroupSchemaTest extends ApiFunctionalTestCase
         self::assertSame(['@type', 'uid', 'title'], array_keys($embedded[2]['properties']));
     }
 
+    public function testColumnResourceNameAndTypeDoNotApplyToTargets(): void
+    {
+        $this->registerArticleResource(['resourceName' => 'colors', 'resourceType' => 'Custom']);
+
+        self::assertSame(
+            ['/_api/pg-articles/201', '/_api/colors/1', ['@type' => 'TxMyextDomainModelNote', 'uid' => 1]],
+            $this->fetchArticle(200)['related_items'],
+        );
+        self::assertSame(
+            ['@type' => 'owl:Class', 'owl:unionOf' => ['@list' => [['@id' => '#PolyArticle'], ['@id' => '#Color'], ['@id' => 'rdfs:Resource']]]],
+            $this->hydraProperty('related_items')['range'],
+        );
+
+        $this->registerArticleResource(['resourceName' => 'colors', 'resourceType' => 'Custom', 'embed' => ['columns' => ['title', 'name']]]);
+
+        $items = $this->fetchArticle(200)['related_items'];
+        self::assertSame(['@type' => 'PolyArticle', '@id' => '/_api/pg-articles/201', 'uid' => 201, 'title' => 'Group Article B'], $items[0]);
+        self::assertSame(['@type' => 'TxMyextDomainModelNote', 'uid' => 1, 'title' => 'Note A'], $items[2]);
+        self::assertSame(
+            [['PolyArticle'], ['Color'], ['TxMyextDomainModelNote']],
+            array_map(
+                static fn (array $branch): array => $branch['properties']['@type']['enum'],
+                $this->articleSchema()['properties']['related_items']['items']['oneOf'][1]['oneOf'],
+            ),
+        );
+
+        $this->registerResource('pg-notes', [
+            'general' => ['table' => self::NOTE_TABLE, 'resourceName' => 'pg-notes', 'resourceType' => 'Note', 'operations' => []],
+        ]);
+        self::assertSame(['@type' => 'Note', 'uid' => 1, 'title' => 'Note A'], $this->fetchArticle(200)['related_items'][2]);
+    }
+
     public function testTargetsTheSiteDoesNotServeRenderAsNodesOfTheirType(): void
     {
         $this->registerResource('pg-notes', [
@@ -160,7 +192,7 @@ final class PolymorphicGroupSchemaTest extends ApiFunctionalTestCase
             ['type' => 'array', 'items' => self::COLOR_IRI],
             $this->articleSchema()['properties']['related_colors'],
         );
-        self::assertSame('xsd:string', $this->hydraProperty('related_colors')['range']);
+        self::assertSame('#Color', $this->hydraProperty('related_colors')['range']);
 
         $this->registerArticleResource(['embed' => true]);
         self::assertSame(

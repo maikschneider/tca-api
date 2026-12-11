@@ -394,7 +394,7 @@ final class DataRepository
      * responsible for bulk-fetching each `{table, uid}` pair via `findByIds`.
      *
      * Query shape (logically):
-     *   SELECT uid_local, uid_foreign, tablenames, fieldname, sorting_foreign
+     *   SELECT uid_local, uid_foreign, tablenames, fieldname, sorting
      *   FROM   {mmTable}
      *   WHERE  uid_local IN (:parentUids)
      *     AND  (
@@ -402,9 +402,10 @@ final class DataRepository
      *         OR (tablenames = :t2 AND fieldname IN (:f2a))
      *          )
      *     AND  {extraConstraints}    -- each entry rendered as `mm.col = val`
-     *   ORDER BY uid_local, sorting_foreign
+     *   ORDER BY uid_local, sorting, uid_foreign
      *
-     * Result preserves `sorting_foreign` order per parent. Empty `$parentUids` or
+     * The parent is the owning side (uid_local), so each parent's relations come in
+     * core's RelationHandler order: `sorting`, then `uid_foreign`. Empty `$parentUids` or
      * empty `$oppositeUsage` short-circuit to `[]`. The caller (typically the
      * preloader) must ensure `$oppositeUsage` is non-empty for a wildcard column;
      * the boot-time validator in `ApiDefinitionLoader` rejects the discovery path.
@@ -427,7 +428,7 @@ final class DataRepository
         }
 
         $qb = $this->queryBuilder($mmTable);
-        $qb->select('uid_local', 'uid_foreign', 'tablenames', 'fieldname', 'sorting_foreign')
+        $qb->select('uid_local', 'uid_foreign', 'tablenames', 'fieldname', 'sorting')
             ->from($mmTable)
             ->where($qb->expr()->in(
                 'uid_local',
@@ -462,7 +463,8 @@ final class DataRepository
         }
 
         $qb->addOrderBy('uid_local')
-            ->addOrderBy('sorting_foreign');
+            ->addOrderBy('sorting')
+            ->addOrderBy('uid_foreign');
 
         $rows = $qb->executeQuery()->fetchAllAssociative();
 

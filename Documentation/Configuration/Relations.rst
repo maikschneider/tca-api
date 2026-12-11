@@ -207,8 +207,12 @@ own ``@type`` and fields:
 Each referenced table is resolved to its registered API resource. A table
 without one embeds only the columns listed in ``embed.columns`` (its uid
 otherwise, see :ref:`embed-access`). Its ``@type`` is derived from the
-table name (``tx_news_domain_model_tag`` → ``TxNewsDomainModelTag``) unless the
-column sets ``resourceType``.
+table name (``tx_news_domain_model_tag`` → ``TxNewsDomainModelTag``).
+
+The column options ``resourceName`` and ``resourceType`` name the related
+resource of a relation to one table. A group over several tables ignores them:
+to give a table's records their own name and type, register a resource for
+that table (``'operations' => []`` keeps it without endpoints).
 
 An embedded record that has no item endpoint — from an unregistered table, or
 from a resource without the ``show`` operation — carries no ``@id``. It is a

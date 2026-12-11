@@ -171,11 +171,20 @@ final class PageDoktypesTest extends ApiFunctionalTestCase
             'security' => ['list' => AccessRole::PUBLIC, 'show' => AccessRole::PUBLIC],
         ]);
 
-        // web-pages serves only some doktypes: the record is embedded without @id, still as a WebPage.
+        // web-pages serves only some doktypes: the record is embedded without @id, still as a WebPage,
+        // and a page of another doktype renders its uid.
         $target = $this->decodeResponseBody($this->executeApiRequest('/_api/items/710'))['target_page'];
         self::assertSame(['WebPage', 500], [$target['@type'], $target['uid']]);
         self::assertArrayNotHasKey('@id', $target);
-        self::assertSame(['@type' => 'rdf:Property', 'range' => '#WebPage'], $this->hydraTargetPage());
+        self::assertSame(
+            ['@type' => 'rdf:Property', 'range' => ['@type' => 'owl:Class', 'owl:unionOf' => ['@list' => [['@id' => '#WebPage'], ['@id' => 'xsd:integer']]]]],
+            $this->hydraTargetPage(),
+        );
+        $this->getConnectionPool()->getConnectionForTable('tx_testrecordtypes_item')
+            ->update('tx_testrecordtypes_item', ['target_page' => '501'], ['uid' => 710]);
+        self::assertSame(501, $this->decodeResponseBody($this->executeApiRequest('/_api/items/710'))['target_page']);
+        $this->getConnectionPool()->getConnectionForTable('tx_testrecordtypes_item')
+            ->update('tx_testrecordtypes_item', ['target_page' => '500'], ['uid' => 710]);
 
         // Without a resource for pages, and without embed.columns, the page is referenced by uid.
         $registry = $this->getApiRegistry();

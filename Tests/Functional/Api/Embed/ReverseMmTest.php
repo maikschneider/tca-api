@@ -18,11 +18,11 @@ use TYPO3\CMS\Core\Schema\TcaSchemaFactory;
  * Fixture data (sys_categories_reverse.csv + sys_category_record_mm_reverse.csv +
  *               articles.csv + colors.csv):
  *
- *   Category 20 → articles [2 (sf=1), 1 (sf=2)] + color [1 (sf=3)]
- *   Category 21 → article [1 (sf=1)]
+ *   Category 20 → articles [2 (s=1, sf=1), 1 (s=2, sf=2)] + color [1 (s=1, sf=3)]
+ *   Category 21 → article [1 (s=1, sf=1)]
  *   Category 22 → (no MM entries — empty items)
  *
- * sf = sorting_foreign (canonical reverse-side order column)
+ * s = sorting (the order of the category's items), sf = sorting_foreign
  */
 final class ReverseMmTest extends ApiFunctionalTestCase
 {
@@ -151,12 +151,13 @@ final class ReverseMmTest extends ApiFunctionalTestCase
         }
     }
 
-    // ── sorting_foreign order ─────────────────────────────────────────────────
+    // ── Order ─────────────────────────────────────────────────────────────────
 
     /**
-     * ISC-27: Items arrive in sorting_foreign order (reverse-side canonical ordering).
+     * ISC-27: Items arrive in core's order: the category is the owning side (uid_local),
+     * so `sorting`, then `uid_foreign`.
      */
-    public function testReverseMmItemsOrderedBySortingForeign(): void
+    public function testReverseMmItemsOrderedLikeCore(): void
     {
         $this->registerCategoryResource();
         $this->registerArticleResource();
@@ -168,10 +169,10 @@ final class ReverseMmTest extends ApiFunctionalTestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertCount(3, $body['items']);
 
-        // sorting_foreign: article 2 → 1, article 1 → 2, color 1 → 3
-        self::assertStringEndsWith('articles/2', $body['items'][0]);
-        self::assertStringEndsWith('articles/1', $body['items'][1]);
-        self::assertStringEndsWith('colors/1', $body['items'][2]);
+        // sorting: color 1 → 1, article 2 → 1, article 1 → 2
+        self::assertStringEndsWith('colors/1', $body['items'][0]);
+        self::assertStringEndsWith('articles/2', $body['items'][1]);
+        self::assertStringEndsWith('articles/1', $body['items'][2]);
     }
 
     // ── Multi-table mixing ────────────────────────────────────────────────────
