@@ -362,35 +362,21 @@ final class EmbedPreloader
     }
 
     /**
-     * Store multi-table group (prefixed "tablename_uid") parent→child mappings as
-     * [{table, uid}] items, preserving order.
+     * Store multi-table group parent→child mappings as [{table, uid}] items, preserving order.
      *
+     * @param list<string> $allowedTables
      * @return array<string, array<int, true>> related UIDs by table
      */
     private function collectMultiTableGroupRelations(array &$preloaded, string $table, string $column, array $rows, array $allowedTables): array
     {
         $children = [];
         foreach ($rows as $row) {
-            $parentUid = (int)$row['uid'];
-            $raw       = trim((string)($row[$column] ?? ''));
-            $items     = [];
-
-            if ($raw !== '') {
-                foreach (GeneralUtility::trimExplode(',', $raw, true) as $entry) {
-                    $pos = strrpos($entry, '_');
-                    if ($pos === false) {
-                        continue;
-                    }
-                    $itemTable = substr($entry, 0, $pos);
-                    $uid       = (int)substr($entry, $pos + 1);
-                    if ($uid > 0 && $itemTable !== '' && in_array($itemTable, $allowedTables, true)) {
-                        $items[] = ['table' => $itemTable, 'uid' => $uid];
-                        $children[$itemTable][$uid] = true;
-                    }
-                }
+            $items = UidListParser::parseTableUidList((string)($row[$column] ?? ''), $allowedTables);
+            foreach ($items as $item) {
+                $children[$item['table']][$item['uid']] = true;
             }
 
-            $preloaded['multiTableRelations'][$table][$column][$parentUid] = $items;
+            $preloaded['multiTableRelations'][$table][$column][(int)$row['uid']] = $items;
         }
 
         return $children;
