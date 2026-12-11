@@ -70,7 +70,8 @@ All keys are optional.
        API looks up the child resource by its DB ``foreign_table``. Set this
        when multiple resources are registered for the same table, or to
        explicitly control which resource's security and column config applies
-       to nested writes. See :ref:`relations` for a full example.
+       to nested writes. Groups over several tables ignore it. See
+       :ref:`relations` for a full example.
    * - ``nestedWrite``
      - Access role required to create a related record **through this column**.
        Also opts the column into nested creation when the child table has no
