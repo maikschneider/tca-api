@@ -65,8 +65,9 @@ final readonly class GroupFieldSerializer
             }
         }
 
+        // The field of an MM relation holds the relation count, not a value to parse.
         $items = $preloaded['multiTableRelations'][$config->table][$column][(int)$row['uid']]
-            ?? UidListParser::parseTableUidList((string)($row[$column] ?? ''), $allowedTables);
+            ?? (isset($fieldConfig['MM']) ? [] : UidListParser::parseTableUidList((string)($row[$column] ?? ''), $allowedTables));
 
         return $this->serializeMultiTableGroup($column, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $operation, $apiPrefix, $relationSerializer, $serializer, $items);
     }

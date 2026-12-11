@@ -143,7 +143,7 @@ final class EmbedPreloader
                         $children = isset($fieldConfig['MM'])
                             ? $this->preloadMm($preloaded, $table, $column, $allowedTables[0], $fieldConfig, $parentUids, $language)
                             : $this->collectUidListRelations($preloaded, $table, $column, $allowedTables[0], $rows);
-                    } elseif (count($allowedTables) > 1) {
+                    } elseif (count($allowedTables) > 1 && !isset($fieldConfig['MM'])) {
                         $children    = $this->collectMultiTableGroupRelations($preloaded, $table, $column, $rows, $allowedTables);
                         $polymorphic = true;
                     } else {

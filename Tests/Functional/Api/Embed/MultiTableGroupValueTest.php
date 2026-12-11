@@ -37,6 +37,11 @@ final class MultiTableGroupValueTest extends ApiFunctionalTestCase
         263 => 'tx_myext_domain_model_color_3,tx_myext_domain_model_article_999,201',
     ];
 
+    protected array $testExtensionsToLoad = [
+        'tca_api',
+        __DIR__ . '/../../Fixtures/Extensions/test_multi_table_mm',
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -122,6 +127,40 @@ final class MultiTableGroupValueTest extends ApiFunctionalTestCase
         self::assertSame($written, $this->decodeResponseBody($this->executeApiRequest('/_api/mtg-articles/261'))['related_items']);
     }
 
+    #[Test]
+    public function anMmGroupDoesNotReadItsRelationCountAsAUid(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/articles.csv');
+        $this->getConnectionPool()->getConnectionForTable(self::ARTICLE_TABLE)
+            ->insert(self::ARTICLE_TABLE, ['uid' => 264, 'pid' => 1, 'title' => 'Article 264', 'related_items_mm' => '1']);
+        $this->getConnectionPool()->getConnectionForTable('tx_testmultitablemm_article_items_mm')
+            ->insert('tx_testmultitablemm_article_items_mm', ['uid_local' => 264, 'uid_foreign' => 1, 'tablenames' => self::COLOR_TABLE, 'sorting' => 1]);
+
+        foreach ([false, true] as $embed) {
+            $this->registerResource('mtg-articles', [
+                'general'  => ['table' => self::ARTICLE_TABLE, 'resourceName' => 'mtg-articles', 'resourceType' => 'MtgArticle', 'operations' => ['list', 'show']],
+                'columns'  => [
+                    'title'            => ['groups' => ['list', 'show']],
+                    'related_items_mm' => ['groups' => ['list', 'show']] + ($embed ? ['embed' => ['columns' => ['title', 'name']]] : []),
+                ],
+                'security' => ['list' => AccessRole::PUBLIC, 'show' => AccessRole::PUBLIC],
+            ]);
+
+            $show       = $this->decodeResponseBody($this->executeApiRequest('/_api/mtg-articles/264'))['related_items_mm'];
+            $collection = $this->decodeResponseBody($this->executeApiRequest('/_api/mtg-articles', ['itemsPerPage' => 50]))['hydra:member'];
+            $listed     = array_values(array_filter($collection, static fn (array $member): bool => $member['uid'] === 264))[0]['related_items_mm'];
+            $row        = $this->getConnectionPool()->getConnectionForTable(self::ARTICLE_TABLE)->select(['*'], self::ARTICLE_TABLE, ['uid' => 264])->fetchAssociative();
+            self::assertIsArray($row);
+            $definition = $this->getApiRegistry()->get('mtg-articles');
+            self::assertNotNull($definition);
+            $unloaded   = $this->get(ResourceSerializer::class)->serialize($row, $definition, '/_api/mtg-articles', [], [], -1, [], 'show')['related_items_mm'];
+
+            foreach (['show' => $show, 'list' => $listed, 'without preload' => $unloaded] as $operation => $items) {
+                self::assertNotContains('article:1', array_map($this->itemKey(...), $items), ($embed ? 'embed ' : 'reference ') . $operation);
+            }
+        }
+    }
+
     /** @return array<string, array{string, string}> */
     public static function groupValueProvider(): array
     {
@@ -137,6 +176,7 @@ final class MultiTableGroupValueTest extends ApiFunctionalTestCase
             'one known table'          => ['1,-2,pages_3', 'pages,tx_unknown'],
             'repeated table'           => ['1,-2,tt_content_3', 'pages,pages,tt_content'],
             'three tables'             => ['1,-2,be_users_3', 'pages,tt_content,be_users'],
+            'no known table'           => ['1,-2,tx_unknown_3', 'tx_unknown,tx_other'],
             'empty'                    => ['', 'pages,tt_content'],
         ];
     }
@@ -153,6 +193,20 @@ final class MultiTableGroupValueTest extends ApiFunctionalTestCase
         ));
 
         self::assertSame($coreItems, UidListParser::parseTableUidList($list, GeneralUtility::trimExplode(',', $allowed, true)));
+    }
+
+    #[Test]
+    public function aTableNameEndingInDigitsSplitsAtTheLastUnderscore(): void
+    {
+        $GLOBALS['TCA']['tx_foo_bar_12'] = ['ctrl' => [], 'columns' => []];
+        try {
+            self::assertSame(
+                [['table' => 'tx_foo_bar_12', 'uid' => 5], ['table' => 'pages', 'uid' => 12]],
+                UidListParser::parseTableUidList('tx_foo_bar_12_5,12,tx_foo_bar_12', ['pages', 'tx_foo_bar_12']),
+            );
+        } finally {
+            unset($GLOBALS['TCA']['tx_foo_bar_12']);
+        }
     }
 
     private function registerArticles(bool $embed): void
