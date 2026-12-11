@@ -161,8 +161,10 @@ Multi-table group fields
 ========================
 
 TCA ``type=group`` fields with multiple allowed tables store relations in the
-prefixed ``tablename_uid`` format (e.g. ``pages_1,sys_file_3``). These fields
-support embedding just like single-table relations:
+prefixed ``tablename_uid`` format (e.g. ``pages_1,sys_file_3``). As in core's
+``RelationHandler``, an unprefixed uid belongs to the first allowed table (a
+negative one to the second), and entries of tables outside ``allowed`` are
+skipped. These fields support embedding just like single-table relations:
 
 ..  code-block:: php
 

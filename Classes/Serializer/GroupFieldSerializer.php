@@ -17,8 +17,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  *
  * Single-table groups resolve their rows via the preloaded pool, MM join,
  * or UID-list fallback, then delegate to RelationSerializer for depth
- * handling. Multi-table groups parse the "tablename_uid" prefix format
- * and return plain IRI strings.
+ * handling. Multi-table groups read their value like RelationHandler
+ * (UidListParser::parseTableUidList()) and render IRIs or embedded records.
  */
 final readonly class GroupFieldSerializer
 {
@@ -51,20 +51,21 @@ final readonly class GroupFieldSerializer
                 return $this->serializeReverseMm($column, $fieldConfig, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $operation, $apiPrefix, $relationSerializer, $serializer);
             }
 
-            return $this->serializeMultiTableGroup($column, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $operation, $apiPrefix, $relationSerializer, $serializer);
+            // Numeric table names become int keys.
+            $allowedTables = array_map(strval(...), array_keys($GLOBALS['TCA']));
+        } else {
+            $allowedTables = GeneralUtility::trimExplode(',', $fieldConfig['allowed'] ?? '', true);
+
+            if (count($allowedTables) === 1) {
+                return $this->serializeSingleTableGroup($column, $fieldConfig, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $allowedTables[0], $operation, $apiPrefix, $relationSerializer, $serializer);
+            }
         }
 
-        $allowedTables = GeneralUtility::trimExplode(',', $fieldConfig['allowed'] ?? '', true);
+        // The field of an MM relation holds the relation count, not a value to parse.
+        $items = $preloaded['multiTableRelations'][$config->table][$column][(int)$row['uid']]
+            ?? (isset($fieldConfig['MM']) ? [] : UidListParser::parseTableUidList((string)($row[$column] ?? ''), $allowedTables));
 
-        if ($allowedTables === []) {
-            return [];
-        }
-
-        if (count($allowedTables) === 1) {
-            return $this->serializeSingleTableGroup($column, $fieldConfig, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $allowedTables[0], $operation, $apiPrefix, $relationSerializer, $serializer);
-        }
-
-        return $this->serializeMultiTableGroup($column, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $operation, $apiPrefix, $relationSerializer, $serializer);
+        return $this->serializeMultiTableGroup($column, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $operation, $apiPrefix, $relationSerializer, $serializer, $items);
     }
 
     /**
@@ -153,7 +154,11 @@ final readonly class GroupFieldSerializer
             : [];
     }
 
-    /** Multiple allowed tables: parse "tablename_uid" prefix format, with optional embedding. */
+    /**
+     * Multiple allowed tables: render [{table, uid}] items, with optional embedding.
+     *
+     * @param list<array{table: string, uid: int}> $items
+     */
     private function serializeMultiTableGroup(
         string $column,
         ColumnDefinition $columnDef,
@@ -166,13 +171,9 @@ final readonly class GroupFieldSerializer
         string $apiPrefix,
         RelationSerializer $relationSerializer,
         ResourceSerializer $serializer,
-        ?array $items = null,
+        array $items,
     ): array {
         $uid = (int)$row['uid'];
-
-        $items ??= isset($preloaded['multiTableRelations'][$config->table][$column][$uid])
-            ? $preloaded['multiTableRelations'][$config->table][$column][$uid]
-            : $this->parseMultiTableGroupValues(trim((string)($row[$column] ?? '')));
 
         if ($items === []) {
             return [];
@@ -269,31 +270,5 @@ final readonly class GroupFieldSerializer
         return \is_string($iri)
             ? $iri
             : ['@type' => $relatedConfig->resourceType ?? RelationSerializer::defaultResourceType($table), 'uid' => $uid];
-    }
-
-    /**
-     * Parse a multi-table group value string into [{table, uid}] items, preserving order.
-     * Format: "tablename_uid,tablename_uid" e.g. "pages_1,sys_file_3"
-     */
-    private function parseMultiTableGroupValues(string $raw): array
-    {
-        if ($raw === '') {
-            return [];
-        }
-
-        $result = [];
-        foreach (GeneralUtility::trimExplode(',', $raw, true) as $item) {
-            $pos = strrpos($item, '_');
-            if ($pos === false) {
-                continue;
-            }
-            $table = substr($item, 0, $pos);
-            $uid   = (int)substr($item, $pos + 1);
-            if ($uid > 0 && $table !== '') {
-                $result[] = ['table' => $table, 'uid' => $uid];
-            }
-        }
-
-        return $result;
     }
 }
