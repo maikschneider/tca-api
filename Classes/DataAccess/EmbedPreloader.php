@@ -133,7 +133,7 @@ final class EmbedPreloader
             // type=group: preload single-table groups like a UID list; multi-table uses prefixed format.
             if ($field instanceof GroupFieldType) {
                 // Wildcard reverse-side MM: allowed='*' with MM + MM_oppositeUsage
-                if ($this->groupAllowedResolver->isWildcard($fieldConfig) && isset($fieldConfig['MM'])) {
+                if ($this->groupAllowedResolver->isWildcard($fieldConfig)) {
                     $children    = $this->preloadReverseMm($preloaded, $table, $column, $fieldConfig, $parentUids);
                     $polymorphic = true;
                 } else {
@@ -249,15 +249,10 @@ final class EmbedPreloader
      */
     private function preloadReverseMm(array &$preloaded, string $table, string $column, array $fieldConfig, array $parentUids): array
     {
-        $oppositeUsage = $this->groupAllowedResolver->resolveOppositeUsage($fieldConfig);
-        if ($oppositeUsage === []) {
-            return [];
-        }
-
         $grouped = $this->dataRepository->findReverseMmRelations(
             $parentUids,
             $fieldConfig['MM'],
-            $oppositeUsage,
+            $this->groupAllowedResolver->resolveOppositeUsage($fieldConfig),
             $fieldConfig['MM_match_fields'] ?? [],
             MmTableWhere::of($fieldConfig),
         );

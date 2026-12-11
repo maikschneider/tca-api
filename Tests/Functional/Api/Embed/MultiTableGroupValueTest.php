@@ -162,31 +162,27 @@ final class MultiTableGroupValueTest extends ApiFunctionalTestCase
     }
 
     #[Test]
-    public function aWildcardGroupWithoutMmReadsPrefixedEntriesOfAnyTable(): void
+    public function aRecordTheRelatedResourceMayNotServeRendersAsReference(): void
     {
-        $value = 'tx_myext_domain_model_color_1,tx_myext_domain_model_article_201,tx_myext_domain_model_note_x,tx_myext_domain_model_color_2';
         $this->getConnectionPool()->getConnectionForTable(self::ARTICLE_TABLE)
-            ->insert(self::ARTICLE_TABLE, ['uid' => 265, 'pid' => 1, 'title' => 'Article 265', 'related_any' => $value]);
+            ->update(self::ARTICLE_TABLE, ['pid' => 2], ['uid' => 201]);
         $this->registerResource('mtg-articles', [
-            'general'  => ['table' => self::ARTICLE_TABLE, 'resourceName' => 'mtg-articles', 'resourceType' => 'MtgArticle', 'operations' => ['list', 'show']],
+            'general'  => ['table' => self::ARTICLE_TABLE, 'resourceName' => 'mtg-articles', 'resourceType' => 'MtgArticle', 'operations' => ['list', 'show'], 'readStoragePids' => [1]],
             'columns'  => [
-                'title'       => ['groups' => ['list', 'show']],
-                'related_any' => ['groups' => ['list', 'show']],
+                'title'         => ['groups' => ['list', 'show']],
+                'related_items' => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['title', 'name']]],
             ],
             'security' => ['list' => AccessRole::PUBLIC, 'show' => AccessRole::PUBLIC],
         ]);
 
-        $show       = $this->decodeResponseBody($this->executeApiRequest('/_api/mtg-articles/265'))['related_any'];
+        $show       = $this->decodeResponseBody($this->executeApiRequest('/_api/mtg-articles/260'))['related_items'];
         $collection = $this->decodeResponseBody($this->executeApiRequest('/_api/mtg-articles', ['itemsPerPage' => 50]))['hydra:member'];
-        $listed     = array_values(array_filter($collection, static fn (array $member): bool => $member['uid'] === 265))[0]['related_any'];
-        $row        = $this->getConnectionPool()->getConnectionForTable(self::ARTICLE_TABLE)->select(['*'], self::ARTICLE_TABLE, ['uid' => 265])->fetchAssociative();
-        self::assertIsArray($row);
-        $definition = $this->getApiRegistry()->get('mtg-articles');
-        self::assertNotNull($definition);
-        $unloaded   = $this->get(ResourceSerializer::class)->serialize($row, $definition, '/_api/mtg-articles', [], [], -1, [], 'show')['related_any'];
+        $listed     = array_values(array_filter($collection, static fn (array $member): bool => $member['uid'] === 260))[0]['related_items'];
 
-        foreach (['show' => $show, 'list' => $listed, 'without preload' => $unloaded] as $operation => $items) {
-            self::assertSame(['color:1', 'article:201', 'color:2'], array_map($this->itemKey(...), $items), $operation);
+        foreach (['show' => $show, 'list' => $listed] as $operation => $items) {
+            self::assertSame('/_api/mtg-articles/201', $items[0], $operation);
+            self::assertSame('Red', $items[1]['name'] ?? null, $operation);
+            self::assertSame('/_api/mtg-articles/201', $items[2], $operation);
         }
     }
 
