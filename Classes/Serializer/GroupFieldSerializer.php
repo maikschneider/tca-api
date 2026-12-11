@@ -56,10 +56,6 @@ final readonly class GroupFieldSerializer
         } else {
             $allowedTables = GeneralUtility::trimExplode(',', $fieldConfig['allowed'] ?? '', true);
 
-            if ($allowedTables === []) {
-                return [];
-            }
-
             if (count($allowedTables) === 1) {
                 return $this->serializeSingleTableGroup($column, $fieldConfig, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $allowedTables[0], $operation, $apiPrefix, $relationSerializer, $serializer);
             }
