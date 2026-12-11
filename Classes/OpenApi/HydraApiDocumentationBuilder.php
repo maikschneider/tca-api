@@ -277,10 +277,7 @@ final class HydraApiDocumentationBuilder
             return $this->apiRegistry->get($columnDef->resourceName);
         }
 
-        $tcaConfig = $GLOBALS['TCA'][$config->table]['columns'][$column]['config'] ?? [];
-        $foreignTable = ($tcaConfig['type'] ?? '') === 'group'
-            ? (self::isSingleGroupRelation($tcaConfig) ? RelationSerializer::hasOneForeignTable($tcaConfig) : null)
-            : ($tcaConfig['foreign_table'] ?? null);
+        $foreignTable = RelationSerializer::hasOneForeignTable($GLOBALS['TCA'][$config->table]['columns'][$column]['config'] ?? []);
         if ($foreignTable === null) {
             return null;
         }
@@ -329,14 +326,6 @@ final class HydraApiDocumentationBuilder
         ];
     }
 
-    /** A type=group column holding one record, such as pages.shortcut. */
-    private static function isSingleGroupRelation(array $tcaConfig): bool
-    {
-        return ($tcaConfig['type'] ?? '') === 'group'
-            && \in_array($tcaConfig['relationship'] ?? null, ['manyToOne', 'oneToOne'], true)
-            && !isset($tcaConfig['MM']);
-    }
-
     /**
      * @param array<string, ApiDefinition> $resources Already-filtered allowed resources.
      * @return array<string, ApiDefinition> Maps table → the resource an auto-detected relation resolves to,
@@ -358,18 +347,13 @@ final class HydraApiDocumentationBuilder
      * uid otherwise; null for a column that isn't a relation.
      *
      * TYPO3 sets foreign_table on type=file columns too, but those serialize
-     * as file objects, never as records. A group holding one record of one table,
-     * such as pages.shortcut, names that table in allowed instead.
+     * as file objects, never as records. A group over one table names that table
+     * in allowed instead.
      */
     private function unlinkedRelationRange(ApiDefinition $config, string $column, ColumnDefinition $columnDef, ?ApiDefinition $related): ?string
     {
         $tcaConfig = $GLOBALS['TCA'][$config->table]['columns'][$column]['config'] ?? [];
-        if (($tcaConfig['type'] ?? '') === 'file') {
-            return null;
-        }
-        if (!isset($tcaConfig['foreign_table'])
-            && !(self::isSingleGroupRelation($tcaConfig) && RelationSerializer::hasOneForeignTable($tcaConfig) !== null)
-        ) {
+        if (($tcaConfig['type'] ?? '') === 'file' || RelationSerializer::hasOneForeignTable($tcaConfig) === null) {
             return null;
         }
 

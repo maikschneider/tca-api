@@ -160,7 +160,7 @@ final class PolymorphicGroupSchemaTest extends ApiFunctionalTestCase
             ['type' => 'array', 'items' => self::COLOR_IRI],
             $this->articleSchema()['properties']['related_colors'],
         );
-        self::assertSame('xsd:string', $this->hydraProperty('related_colors')['range']);
+        self::assertSame('#Color', $this->hydraProperty('related_colors')['range']);
 
         $this->registerArticleResource(['embed' => true]);
         self::assertSame(
