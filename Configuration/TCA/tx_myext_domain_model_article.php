@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use TYPO3\CMS\Core\Information\Typo3Version;
+
+$flexDataStructure = '<T3DataStructure><sheets><sDEF><ROOT><type>array</type><el><settings.myField><config><type>input</type></config></settings.myField></el></ROOT></sDEF></sheets></T3DataStructure>';
+
 return [
     'ctrl' => [
         'title' => 'Article',
@@ -236,7 +240,8 @@ return [
             'label' => 'FlexForm',
             'config' => [
                 'type' => 'flex',
-                'ds' => '<T3DataStructure><sheets><sDEF><ROOT><type>array</type><el><settings.myField><config><type>input</type></config></settings.myField></el></ROOT></sDEF></sheets></T3DataStructure>',
+                // TYPO3 14 takes a single data structure, 13.4 a map keyed by pointer value
+                'ds' => (new Typo3Version())->getMajorVersion() >= 14 ? $flexDataStructure : ['default' => $flexDataStructure],
             ],
         ],
         'published_at' => [

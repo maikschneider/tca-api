@@ -20,14 +20,25 @@ trait ColumnFilterTrait
      */
     private function filterWritableColumns(array $body, ApiDefinition $config, ?string $recordType, string $operation): array
     {
+        return array_map(
+            static fn (mixed $value): mixed => \is_array($value) ? implode(',', $value) : $value,
+            $this->writableColumnsOf($body, $config, $recordType, $operation),
+        );
+    }
+
+    /**
+     * Picks the writable columns of the body with their values unchanged, so
+     * nested objects that still need resolving stay intact.
+     */
+    private function writableColumnsOf(array $body, ApiDefinition $config, ?string $recordType, string $operation): array
+    {
         $result = [];
 
         if (!$config->isExplicitMode) {
             // Default mode: accept all exposable TCA columns present in the body
             foreach (array_keys($config->columnMap($recordType)) as $column) {
                 if (\array_key_exists($column, $body)) {
-                    $value = $body[$column];
-                    $result[$column] = \is_array($value) ? implode(',', $value) : $value;
+                    $result[$column] = $body[$column];
                 }
             }
         } else {
@@ -38,8 +49,7 @@ trait ColumnFilterTrait
                 }
 
                 if (\array_key_exists($column, $body)) {
-                    $value = $body[$column];
-                    $result[$column] = \is_array($value) ? implode(',', $value) : $value;
+                    $result[$column] = $body[$column];
                 }
             }
         }
