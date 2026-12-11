@@ -161,9 +161,6 @@ final class MmEdgeCasesTest extends ApiFunctionalTestCase
 
         $this->registerResources(false);
         $item = $this->decodeResponseBody($this->executeApiRequest('/_api/mme-categories/3210'));
-        if ($this->uids($item['items']) === [8300, 1, 8302]) {
-            self::markTestSkipped('see #348: ordered by sorting_foreign');
-        }
 
         $this->assertEveryPathReads($expected, 'mme-categories', 3210, 'items');
         self::assertSame($this->uids($item['articles_sel']), \array_slice($expected, 0, 2));
