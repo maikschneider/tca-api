@@ -15,10 +15,10 @@ use PHPUnit\Framework\Attributes\Test;
  *
  *   ISC-7  — Method exists with correct signature.
  *   ISC-8  — SELECT projects all five MM columns
- *            (uid_local, uid_foreign, tablenames, fieldname, sorting_foreign).
+ *            (uid_local, uid_foreign, tablenames, fieldname, sorting).
  *   ISC-9  — WHERE clause is a disjunction of (tablenames, fieldname) pairs
  *            derived from $oppositeUsage; rows for other tables/fields filtered out.
- *   ISC-10 — Rows ordered by (uid_local, sorting_foreign) per parent.
+ *   ISC-10 — Rows ordered by (uid_local, sorting, uid_foreign) per parent, like core.
  *   ISC-11 — Return shape is [parentUid => [['table'=>..,'uid'=>..], ...]] —
  *            identical to multiTableRelations[column][parentUid].
  *   ISC-12 — Empty inputs short-circuit (empty $parentUids and empty $oppositeUsage).
@@ -153,15 +153,15 @@ final class DataRepositoryReverseMmTest extends ApiFunctionalTestCase
         self::assertSame([], $result[99]);
     }
 
-    // ── ISC-10: ordering by (uid_local, sorting_foreign) ─────────────────────
+    // ── ISC-10: ordering by (uid_local, sorting, uid_foreign) ────────────────
 
     #[Test]
-    public function rowsOrderedBySortingForeignWithinParent(): void
+    public function rowsOrderedBySortingWithinParent(): void
     {
         // Fixture rows for parent uid_local=30 (single forward table to make ordering deterministic):
-        //   uid_foreign=1, sorting_foreign=2
-        //   uid_foreign=2, sorting_foreign=1
-        // Expected order: uid=2 (sorting_foreign=1), then uid=1 (sorting_foreign=2).
+        //   uid_foreign=1, sorting=1, sorting_foreign=2
+        //   uid_foreign=2, sorting=2, sorting_foreign=1
+        // The parent is the owning side, so core's RelationHandler reads uid=1, then uid=2.
         $result = $this->repository->findReverseMmRelations(
             parentUids: [30],
             mmTable: self::MM_TABLE,
@@ -169,8 +169,8 @@ final class DataRepositoryReverseMmTest extends ApiFunctionalTestCase
         );
 
         self::assertCount(2, $result[30]);
-        self::assertSame(2, $result[30][0]['uid'], 'sorting_foreign=1 must come first');
-        self::assertSame(1, $result[30][1]['uid'], 'sorting_foreign=2 must come second');
+        self::assertSame(1, $result[30][0]['uid'], 'sorting=1 must come first');
+        self::assertSame(2, $result[30][1]['uid'], 'sorting=2 must come second');
     }
 
     #[Test]
@@ -261,17 +261,16 @@ final class DataRepositoryReverseMmTest extends ApiFunctionalTestCase
 
         self::assertCount(2, $result[31]);
 
-        // sorting_foreign for parent=31: article (sf=1), pages other_categories (sf=2)
-        self::assertSame('tx_myext_domain_model_article', $result[31][0]['table']);
-        self::assertSame('pages', $result[31][1]['table']);
+        // Same sorting: core breaks the tie by uid_foreign, pages 1 before article 3.
+        self::assertSame(['pages', 'tx_myext_domain_model_article'], array_column($result[31], 'table'));
     }
 
     // ── ISC-8: projects all five MM columns (indirect — via behavior) ────────
     //
     // We cannot inspect the raw SELECT clause without intercepting the QueryBuilder,
     // but ISC-8 is functionally observable: the result correctly maps `tablenames`
-    // and `uid_foreign` (proving they are selected) and ordering by sorting_foreign
-    // works (proving sorting_foreign is selected). uid_local is selected because
+    // and `uid_foreign` (proving they are selected) and ordering by sorting
+    // works (proving sorting is selected). uid_local is selected because
     // grouping by parent works. `fieldname` is selected because the WHERE-disjunct
     // discrimination would not work otherwise.
 

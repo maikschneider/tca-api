@@ -130,7 +130,7 @@ final class LanguageReverseMmTranslatedParentTest extends ApiFunctionalTestCase
         }
     }
 
-    public function testTranslatedParentReverseMmItemsOrderedBySortingForeign(): void
+    public function testTranslatedParentReverseMmItemsOrderedBySorting(): void
     {
         $this->registerCategoryResource();
         $this->registerArticleResource();
@@ -139,7 +139,7 @@ final class LanguageReverseMmTranslatedParentTest extends ApiFunctionalTestCase
         $body     = $this->decodeResponseBody($response);
 
         self::assertSame(200, $response->getStatusCode());
-        // sorting_foreign: article 2 → sf=1, article 1 → sf=2
+        // sorting: article 2 → 1, article 1 → 2
         // IRI uses the first registered resource for tx_myext_domain_model_article (articles).
         self::assertStringEndsWith('articles/2', $body['items'][0]);
         self::assertStringEndsWith('articles/1', $body['items'][1]);
