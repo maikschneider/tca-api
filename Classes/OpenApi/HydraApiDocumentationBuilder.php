@@ -319,10 +319,7 @@ final class HydraApiDocumentationBuilder
             '@type' => $linked ? ['hydra:Link'] : 'rdf:Property',
             'rdfs:label' => $column,
             'domain' => '#' . $config->resourceType,
-            'range' => \count($ranges) === 1 ? $ranges[0] : [
-                '@type' => 'owl:Class',
-                'owl:unionOf' => ['@list' => array_map(static fn (string $range): array => ['@id' => $range], $ranges)],
-            ],
+            'range' => self::unionRange($ranges),
         ];
     }
 
@@ -344,27 +341,49 @@ final class HydraApiDocumentationBuilder
     /**
      * Range of a relation that isn't linked: the embedded record when the column
      * embeds it on read, typed by its documented resource if there is one, and its
-     * uid otherwise; null for a column that isn't a relation.
+     * uid otherwise; null for a column that isn't a relation. Where a record may
+     * render its uid instead of embedding, as OpenApiSchemasBuilder::embeddedRecordSchema()
+     * decides, the range is both.
      *
      * TYPO3 sets foreign_table on type=file columns too, but those serialize
      * as file objects, never as records. A group over one table names that table
      * in allowed instead.
+     *
+     * @return string|array<string, mixed>|null
      */
-    private function unlinkedRelationRange(ApiDefinition $config, string $column, ColumnDefinition $columnDef, ?ApiDefinition $related): ?string
+    private function unlinkedRelationRange(ApiDefinition $config, string $column, ColumnDefinition $columnDef, ?ApiDefinition $related): string|array|null
     {
-        $tcaConfig = $GLOBALS['TCA'][$config->table]['columns'][$column]['config'] ?? [];
-        if (($tcaConfig['type'] ?? '') === 'file' || RelationSerializer::hasOneForeignTable($tcaConfig) === null) {
+        $tcaConfig    = $GLOBALS['TCA'][$config->table]['columns'][$column]['config'] ?? [];
+        $foreignTable = RelationSerializer::hasOneForeignTable($tcaConfig);
+        if (($tcaConfig['type'] ?? '') === 'file' || $foreignTable === null) {
             return null;
         }
 
-        $embedsOnRead = $columnDef->embedDepth() > 0 && (!$config->isExplicitMode || $columnDef->isReadable())
-            && (RelationSerializer::embedsResource($related, $columnDef, 'list') || RelationSerializer::embedsResource($related, $columnDef, 'show'));
-
-        if (!$embedsOnRead) {
+        $readable   = $columnDef->embedDepth() > 0 && (!$config->isExplicitMode || $columnDef->isReadable());
+        $embedsList = $readable && RelationSerializer::embedsResource($related, $columnDef, 'list');
+        $embedsShow = $readable && RelationSerializer::embedsResource($related, $columnDef, 'show');
+        if (!$embedsList && !$embedsShow) {
             return 'xsd:integer';
         }
 
-        return $related !== null ? '#' . $related->resourceType : 'rdfs:Resource';
+        $class = $related !== null ? '#' . $related->resourceType : 'rdfs:Resource';
+        $alwaysEmbedded = $embedsList && $embedsShow
+            && ($related === null || !RelationSerializer::isScoped($related))
+            && ($foreignTable !== $config->table || $this->isSingleRelation($config->table, $column));
+
+        return $alwaysEmbedded ? $class : self::unionRange([$class, 'xsd:integer']);
+    }
+
+    /**
+     * @param list<string> $ranges
+     * @return string|array<string, mixed>
+     */
+    private static function unionRange(array $ranges): string|array
+    {
+        return \count($ranges) === 1 ? $ranges[0] : [
+            '@type' => 'owl:Class',
+            'owl:unionOf' => ['@list' => array_map(static fn (string $range): array => ['@id' => $range], $ranges)],
+        ];
     }
 
     private function columnTypeToXsdType(string $type): string

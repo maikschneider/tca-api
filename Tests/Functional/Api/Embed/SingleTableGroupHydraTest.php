@@ -74,6 +74,18 @@ final class SingleTableGroupHydraTest extends ApiFunctionalTestCase
         self::assertSame(['@type' => 'rdf:Property', 'range' => '#SgColor'], $this->typeAndRange($column));
     }
 
+    #[DataProvider('groupColumns')]
+    public function testAGroupEmbeddingOnlySomeRecordsRangesOverTheClassAndUids(string $column, int $article): void
+    {
+        $this->registerResources([], ['embed' => true], ['storagePid' => 42]);
+
+        self::assertSame([1, 2], $this->fetchArticle($article)[$column]);
+        self::assertSame(
+            ['@type' => 'rdf:Property', 'range' => ['@type' => 'owl:Class', 'owl:unionOf' => ['@list' => [['@id' => '#SgColor'], ['@id' => 'xsd:integer']]]]],
+            $this->typeAndRange($column),
+        );
+    }
+
     public function testAGroupOverAnUndocumentedTableRangesOverUidsOrResources(): void
     {
         $this->registerResources(['list', 'show'], []);
@@ -88,8 +100,9 @@ final class SingleTableGroupHydraTest extends ApiFunctionalTestCase
     /**
      * @param list<string>         $colorOperations
      * @param array<string, mixed> $relationConfig
+     * @param array<string, mixed> $colorConfig
      */
-    private function registerResources(array $colorOperations, array $relationConfig): void
+    private function registerResources(array $colorOperations, array $relationConfig, array $colorConfig = []): void
     {
         $this->getApiRegistry()->reset();
         $this->registerResource('sg-colors', [
@@ -98,7 +111,7 @@ final class SingleTableGroupHydraTest extends ApiFunctionalTestCase
                 'resourceName' => 'sg-colors',
                 'resourceType' => 'SgColor',
                 'operations'   => $colorOperations,
-            ],
+            ] + $colorConfig,
             'columns' => ['name' => ['groups' => ['list', 'show']]],
         ]);
 
