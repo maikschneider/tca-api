@@ -186,10 +186,9 @@ final readonly class ApiDefinitionLoader
 
     /**
      * Boot-time guard: every exposed TCA `type=group` column with `allowed='*'`
-     * MUST also declare `MM_oppositeUsage`. The wildcard form is only meaningful
-     * on the reverse side of an MM relation, and the runtime path needs the
-     * opposite-usage map to enumerate forward tables. Without it, the runtime
-     * would emit SQL referencing a table literally named `*`.
+     * MUST also declare `MM` and `MM_oppositeUsage`. The wildcard form is only
+     * supported on the reverse side of an MM relation: the runtime reads the MM
+     * table and needs the opposite-usage map to enumerate forward tables.
      *
      * Reads from `$GLOBALS['TCA']` directly (same pattern as TcaValidatorDeriver)
      * because `TcaSchemaFactory` compilation is not guaranteed at this boot point.
@@ -223,14 +222,14 @@ final readonly class ApiDefinitionLoader
                 continue;
             }
 
-            if ($resolver->resolveOppositeUsage($tcaConfig) !== []) {
+            if (isset($tcaConfig['MM']) && $resolver->resolveOppositeUsage($tcaConfig) !== []) {
                 continue;
             }
 
             throw new InvalidApiDefinitionException(sprintf(
                 "TcaApi resource '%s' exposes group column '%s' on table '%s' with allowed='*' "
-                . 'but no MM_oppositeUsage. Wildcard group fields are only supported as the reverse '
-                . 'side of an MM relation — declare MM_oppositeUsage on the TCA column to enumerate '
+                . 'but without MM and MM_oppositeUsage. Wildcard group fields are only supported as the reverse '
+                . 'side of an MM relation — declare MM and MM_oppositeUsage on the TCA column to enumerate '
                 . 'the forward-side tables/fields. See https://docs.typo3.org/m/typo3/reference-tca/main/en-us/ColumnsConfig/Type/Group/Index.html#confval-group-mm-opposite-usage',
                 $resourceName,
                 $columnName,

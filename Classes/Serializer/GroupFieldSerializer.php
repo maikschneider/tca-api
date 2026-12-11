@@ -47,18 +47,13 @@ final readonly class GroupFieldSerializer
         ResourceSerializer $serializer,
     ): array {
         if ($this->groupAllowedResolver->isWildcard($fieldConfig)) {
-            if (isset($fieldConfig['MM'])) {
-                return $this->serializeReverseMm($column, $fieldConfig, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $operation, $apiPrefix, $relationSerializer, $serializer);
-            }
+            return $this->serializeReverseMm($column, $fieldConfig, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $operation, $apiPrefix, $relationSerializer, $serializer);
+        }
 
-            // Numeric table names become int keys.
-            $allowedTables = array_map(strval(...), array_keys($GLOBALS['TCA']));
-        } else {
-            $allowedTables = GeneralUtility::trimExplode(',', $fieldConfig['allowed'] ?? '', true);
+        $allowedTables = GeneralUtility::trimExplode(',', $fieldConfig['allowed'] ?? '', true);
 
-            if (count($allowedTables) === 1) {
-                return $this->serializeSingleTableGroup($column, $fieldConfig, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $allowedTables[0], $operation, $apiPrefix, $relationSerializer, $serializer);
-            }
+        if (count($allowedTables) === 1) {
+            return $this->serializeSingleTableGroup($column, $fieldConfig, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $allowedTables[0], $operation, $apiPrefix, $relationSerializer, $serializer);
         }
 
         // The field of an MM relation holds the relation count, not a value to parse.
@@ -92,12 +87,8 @@ final readonly class GroupFieldSerializer
             $items = $preloaded['multiTableRelations'][$config->table][$column][$uid];
         } else {
             $oppositeUsage = $this->groupAllowedResolver->resolveOppositeUsage($fieldConfig);
-            if ($oppositeUsage === []) {
-                return [];
-            }
-
-            $grouped = $this->dataRepository->findReverseMmRelations([$uid], $fieldConfig['MM'], $oppositeUsage, $fieldConfig['MM_match_fields'] ?? [], MmTableWhere::of($fieldConfig));
-            $items = $grouped[$uid] ?? [];
+            $grouped       = $this->dataRepository->findReverseMmRelations([$uid], $fieldConfig['MM'], $oppositeUsage, $fieldConfig['MM_match_fields'] ?? [], MmTableWhere::of($fieldConfig));
+            $items         = $grouped[$uid] ?? [];
         }
 
         return $this->serializeMultiTableGroup($column, $columnDef, $config, $row, $preloaded, $effectiveDepth, $visited, $operation, $apiPrefix, $relationSerializer, $serializer, $items);

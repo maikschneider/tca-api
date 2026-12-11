@@ -26,7 +26,7 @@ use TYPO3\CMS\Core\Package\PackageManager;
 /**
  * Covers ISC-3 and ISC-16: the loader's boot-time validation rejects a
  * registered resource whose TCA exposes a `type=group` column with
- * `allowed='*'` and no `MM_oppositeUsage`. The exception message names the
+ * `allowed='*'` and no `MM` or `MM_oppositeUsage`. The exception message names the
  * resource, the offending column, the table, and points at TYPO3's
  * MM_oppositeUsage reference.
  *
@@ -98,6 +98,35 @@ final class ApiDefinitionLoaderValidationTest extends TestCase
                 'Exception message must point at the TYPO3 MM_oppositeUsage reference (ISC-16).',
             );
         }
+    }
+
+    #[Test]
+    public function loaderThrowsWhenWildcardGroupColumnHasNoMm(): void
+    {
+        $GLOBALS['TCA']['sys_category']['columns']['items'] = [
+            'config' => [
+                'type'             => 'group',
+                'allowed'          => '*',
+                'MM_oppositeUsage' => ['pages' => ['categories']],
+            ],
+        ];
+
+        $definition = ApiDefinition::fromArray([
+            'general' => [
+                'table'        => 'sys_category',
+                'resourceName' => 'categories',
+                'resourceType' => 'Category',
+            ],
+            'columns' => [
+                'items' => [],
+            ],
+        ]);
+        $this->registry->register('categories', $definition);
+
+        $this->expectException(InvalidApiDefinitionException::class);
+        $this->expectExceptionMessage("column 'items' on table 'sys_category' with allowed='*' but without MM and MM_oppositeUsage");
+
+        $this->invokeValidate(['categories' => $definition]);
     }
 
     #[Test]
