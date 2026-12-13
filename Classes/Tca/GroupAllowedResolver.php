@@ -12,7 +12,7 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  *
  *  1. Single-table:        `allowed = 'tx_my_table'`
  *  2. Explicit multi-table: `allowed = 'tx_a,tx_b'`
- *  3. Wildcard reverse-MM:  `allowed = '*'` + `MM_oppositeUsage = [tx_a => [field], ...]`
+ *  3. Wildcard reverse-MM:  `allowed = '*'` + `MM` + `MM_oppositeUsage = [tx_a => [field], ...]`
  *
  * The wildcard form is the polymorphic reverse side of an MM relation
  * (the convention used by `sys_category.items`). TYPO3's TCA reference:
