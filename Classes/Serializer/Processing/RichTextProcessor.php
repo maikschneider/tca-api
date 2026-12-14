@@ -13,10 +13,15 @@ use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
  * Each href goes through TypoLinkProcessor. A link it resolves to null, e.g. a
  * page that is deleted or unavailable in the request language, is unwrapped to
  * its text like the frontend does; link types it does not resolve stay as stored.
+ *
+ * The patterns skip over quoted attribute values and use possessive quantifiers,
+ * so a large field cannot exhaust the PCRE backtrack limit.
  */
 final class RichTextProcessor implements ColumnProcessorInterface
 {
-    private const TYPOLINK_ANCHOR = '/<a\b([^>]*?)\bhref="(t3:\/\/[^"]*)"([^>]*)>(.*?)<\/a>/is';
+    private const ANCHOR = '#<a(\s(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+)>((?:[^<]++|<(?!/a>))*+)</a>#i';
+
+    private const ATTRIBUTE = '#\s+([^\s=/>"\']++)(?:\s*=\s*(?:"([^"]*+)"|\'([^\']*+)\'|([^\s>"\']++)))?#';
 
     public function __construct(
         private readonly TypoLinkProcessor $typoLinkProcessor,
@@ -30,16 +35,20 @@ final class RichTextProcessor implements ColumnProcessorInterface
         }
 
         $html = preg_replace_callback(
-            self::TYPOLINK_ANCHOR,
+            self::ANCHOR,
             function (array $anchor) use ($config, $context): string {
-                [, $attributesBefore, $typoLink, $attributesAfter, $linkText] = $anchor;
-                $url = $this->typoLinkProcessor->process(htmlspecialchars_decode($typoLink), $config, $context);
+                [$anchorHtml, $attributes, $linkText] = $anchor;
+                $href = $this->findHref($attributes);
+                if ($href === null || !str_starts_with($href['value'], 't3://')) {
+                    return $anchorHtml;
+                }
 
+                $url = $this->typoLinkProcessor->process(htmlspecialchars_decode($href['value']), $config, $context);
                 if (!\is_string($url)) {
                     return $linkText;
                 }
 
-                return '<a' . $attributesBefore . 'href="' . htmlspecialchars($url) . '"' . $attributesAfter . '>' . $linkText . '</a>';
+                return '<a' . substr_replace($attributes, htmlspecialchars($url), $href['offset'], \strlen($href['value'])) . '>' . $linkText . '</a>';
             },
             $value,
         );
@@ -49,5 +58,28 @@ final class RichTextProcessor implements ColumnProcessorInterface
         }
 
         return $html;
+    }
+
+    /**
+     * @return array{value: string, offset: int}|null
+     */
+    private function findHref(string $attributes): ?array
+    {
+        preg_match_all(self::ATTRIBUTE, $attributes, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+
+        foreach ($matches as $attribute) {
+            if (strcasecmp((string)$attribute[1][0], 'href') !== 0) {
+                continue;
+            }
+            foreach ([2, 3, 4] as $valueGroup) {
+                if (($attribute[$valueGroup][0] ?? null) !== null) {
+                    return ['value' => $attribute[$valueGroup][0], 'offset' => $attribute[$valueGroup][1]];
+                }
+            }
+
+            return null;
+        }
+
+        return null;
     }
 }

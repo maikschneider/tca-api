@@ -69,6 +69,43 @@ final class RichTextProcessorTest extends ApiFunctionalTestCase
         self::assertSame($html, $this->fetchArticle()['teaser']);
     }
 
+    public function testOnlyTheHrefAttributeIsResolved(): void
+    {
+        $html = '<a data-href="t3://page?uid=999" href="https://example.com/">external</a>';
+        $this->insertArticle(['teaser' => $html]);
+        $this->registerArticleResource();
+
+        self::assertSame($html, $this->fetchArticle()['teaser']);
+    }
+
+    public function testSingleQuotedHrefAfterQuotedAngleBracketResolves(): void
+    {
+        $this->insertArticle(['teaser' => "<a title=\"a > b\" href='t3://page?uid=1'>home</a>"]);
+        $this->registerArticleResource();
+
+        self::assertSame("<a title=\"a > b\" href='http://localhost/'>home</a>", $this->fetchArticle()['teaser']);
+    }
+
+    public function testLargeLinkTextResolves(): void
+    {
+        $linkText = str_repeat('x', 1_100_000);
+        $this->insertArticle(['teaser' => '<a href="t3://page?uid=1">' . $linkText . '</a>']);
+        $this->registerArticleResource();
+
+        self::assertSame('<a href="http://localhost/">' . $linkText . '</a>', $this->fetchArticle()['teaser']);
+    }
+
+    public function testLinkedPagesTagTheCachedResponse(): void
+    {
+        $this->insertArticle(['teaser' => '<a href="t3://page?uid=1">home</a> <a href="t3://page?uid=999">gone</a>']);
+        $this->registerArticleResource(cache: true);
+
+        $tags = explode(',', $this->executeApiRequest('/_api/richtext-articles/1')->getHeaderLine('X-Cache-Tags'));
+
+        self::assertContains('pages_1', $tags);
+        self::assertContains('pages_999', $tags);
+    }
+
     public function testPlainTextColumnIsNotProcessed(): void
     {
         $this->insertArticle(['plain_notes' => '<a href="t3://page?uid=1">home</a>']);
@@ -104,7 +141,7 @@ final class RichTextProcessorTest extends ApiFunctionalTestCase
      *
      * @param array<string, mixed> $teaserConfig
      */
-    private function registerArticleResource(array $teaserConfig = []): void
+    private function registerArticleResource(array $teaserConfig = [], bool $cache = false): void
     {
         $this->registerResource('richtext-articles', [
             'general' => [
@@ -116,6 +153,7 @@ final class RichTextProcessorTest extends ApiFunctionalTestCase
                 'teaser' => ['groups' => ['show']] + $teaserConfig,
                 'plain_notes' => ['groups' => ['show']],
             ],
+            'cache' => ['enabled' => $cache, 'lifetime' => 3600],
         ]);
     }
 

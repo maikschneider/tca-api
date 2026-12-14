@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MaikSchneider\TcaApi\Serializer\Processing;
 
+use MaikSchneider\TcaApi\Cache\CacheTagCollector;
 use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
 use TYPO3\CMS\Core\LinkHandling\LinkService;
 use TYPO3\CMS\Core\Routing\RouterInterface;
@@ -15,6 +16,7 @@ final class TypoLinkProcessor implements ColumnProcessorInterface
         private readonly LinkService $linkService,
         private readonly SiteFinder $siteFinder,
         private readonly LinkLanguageResolver $linkLanguageResolver,
+        private readonly CacheTagCollector $cacheTagCollector,
     ) {
     }
 
@@ -45,6 +47,9 @@ final class TypoLinkProcessor implements ColumnProcessorInterface
         if ($pageId <= 0) {
             return null;
         }
+
+        // A page edit, move or restore changes the URL or whether the link resolves at all.
+        $this->cacheTagCollector->addTag('pages_' . $pageId);
 
         try {
             $queryParams = [];
