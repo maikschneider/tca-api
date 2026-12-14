@@ -49,6 +49,9 @@ final class TypoLinkProcessor implements ColumnProcessorInterface
         }
 
         // A page edit, move or restore changes the URL or whether the link resolves at all.
+        // DataHandler flushes pageId_<default language uid> for changes to the page and to
+        // its translations; pages_<uid> is what API writes on the page record flush.
+        $this->cacheTagCollector->addTag('pageId_' . $pageId);
         $this->cacheTagCollector->addTag('pages_' . $pageId);
 
         try {

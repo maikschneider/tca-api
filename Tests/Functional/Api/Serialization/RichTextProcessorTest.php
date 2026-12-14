@@ -95,6 +95,22 @@ final class RichTextProcessorTest extends ApiFunctionalTestCase
         self::assertSame("<a title=\"a > b\" href='http://localhost/'>home</a>", $this->fetchArticle()['teaser']);
     }
 
+    public function testClosingTagWithWhitespaceResolves(): void
+    {
+        $this->insertArticle(['teaser' => '<a href="t3://page?uid=1">home</a >']);
+        $this->registerArticleResource();
+
+        self::assertSame('<a href="http://localhost/">home</a>', $this->fetchArticle()['teaser']);
+    }
+
+    public function testUnquotedHrefGetsQuoted(): void
+    {
+        $this->insertArticle(['teaser' => '<a href=t3://page?uid=1 class=internal>home</a>']);
+        $this->registerArticleResource();
+
+        self::assertSame('<a href="http://localhost/" class=internal>home</a>', $this->fetchArticle()['teaser']);
+    }
+
     public function testLargeLinkTextResolves(): void
     {
         $linkText = str_repeat('x', 1_100_000);
@@ -112,7 +128,9 @@ final class RichTextProcessorTest extends ApiFunctionalTestCase
         $tags = explode(',', $this->executeApiRequest('/_api/richtext-articles/1')->getHeaderLine('X-Cache-Tags'));
 
         self::assertContains('pages_1', $tags);
+        self::assertContains('pageId_1', $tags);
         self::assertContains('pages_999', $tags);
+        self::assertContains('pageId_999', $tags);
     }
 
     public function testPlainTextColumnIsNotProcessed(): void

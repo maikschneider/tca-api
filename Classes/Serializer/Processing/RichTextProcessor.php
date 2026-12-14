@@ -19,7 +19,7 @@ use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
  */
 final class RichTextProcessor implements ColumnProcessorInterface
 {
-    private const ANCHOR = '#<a(\s(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+)>((?:[^<]++|<(?!/a>))*+)</a>#i';
+    private const ANCHOR = '#<a(\s(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+)>((?:[^<]++|<(?!/a\s*+>))*+)</a\s*+>#i';
 
     private const ATTRIBUTE = '#\s+([^\s=/>"\']++)(?:\s*=\s*(?:"([^"]*+)"|\'([^\']*+)\'|([^\s>"\']++)))?#';
 
@@ -48,7 +48,10 @@ final class RichTextProcessor implements ColumnProcessorInterface
                     return $linkText;
                 }
 
-                return '<a' . substr_replace($attributes, htmlspecialchars($url), $href['offset'], \strlen($href['value'])) . '>' . $linkText . '</a>';
+                // An unquoted value gets quotes, so a space in the URL cannot start a new attribute.
+                $hrefValue = $href['quoted'] ? htmlspecialchars($url) : '"' . htmlspecialchars($url) . '"';
+
+                return '<a' . substr_replace($attributes, $hrefValue, $href['offset'], \strlen($href['value'])) . '>' . $linkText . '</a>';
             },
             $value,
         );
@@ -61,7 +64,7 @@ final class RichTextProcessor implements ColumnProcessorInterface
     }
 
     /**
-     * @return array{value: string, offset: int}|null
+     * @return array{value: string, offset: int, quoted: bool}|null
      */
     private function findHref(string $attributes): ?array
     {
@@ -73,7 +76,7 @@ final class RichTextProcessor implements ColumnProcessorInterface
             }
             foreach ([2, 3, 4] as $valueGroup) {
                 if (($attribute[$valueGroup][0] ?? null) !== null) {
-                    return ['value' => $attribute[$valueGroup][0], 'offset' => $attribute[$valueGroup][1]];
+                    return ['value' => $attribute[$valueGroup][0], 'offset' => $attribute[$valueGroup][1], 'quoted' => $valueGroup !== 4];
                 }
             }
 
