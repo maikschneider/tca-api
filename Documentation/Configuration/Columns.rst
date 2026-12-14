@@ -151,6 +151,9 @@ decoded before output; sensitive types are excluded entirely.
    * - ``link``
      - Auto-applies ``TypoLinkProcessor``
      - Resolved public URL string
+   * - ``text`` with ``enableRichtext``
+     - Auto-applies ``RichTextProcessor``
+     - HTML with resolved typolinks
    * - ``password``
      - **Excluded** — never appears in API responses
      - *(column omitted)*
@@ -202,7 +205,7 @@ canonical UTC form ``"2026-08-15T12:30:00+00:00"``.
 Column processors
 =================
 
-Column processors transform values during serialization. The extension ships two
+Column processors transform values during serialization. The extension ships these
 built-in processors:
 
 ``FileProcessor``
@@ -232,6 +235,11 @@ built-in processors:
            'groups'    => ['list', 'show'],
            'processor' => TypoLinkProcessor::class,
        ],
+
+``RichTextProcessor``
+   Resolves the typolinks (``t3://…``) in the anchors of rich text through
+   ``TypoLinkProcessor``. A link to a page that does not resolve, e.g. a deleted
+   page, is replaced by its text, as the frontend does; other links stay as stored.
 
 ``RouteEnhancerProcessor``
    Generates a frontend URL per record from a typed ``route`` config and
