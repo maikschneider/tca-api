@@ -8,6 +8,7 @@ use MaikSchneider\TcaApi\Configuration\ApiDefinition;
 use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
 use MaikSchneider\TcaApi\Loader\TcaValidatorDeriver;
 use MaikSchneider\TcaApi\Registry\ApiRegistry;
+use MaikSchneider\TcaApi\Serializer\Processing\RichTextProcessor;
 use MaikSchneider\TcaApi\Serializer\Processing\RouteEnhancerProcessor;
 use MaikSchneider\TcaApi\Serializer\Processing\TypoLinkProcessor;
 use MaikSchneider\TcaApi\Serializer\RelationSerializer;
@@ -215,11 +216,12 @@ final readonly class OpenApiSchemasBuilder
     /**
      * Output of the extension's own processors: TypoLinkProcessor (also applied to
      * type=link columns without a processor) and RouteEnhancerProcessor send a URL,
-     * or null when there is none. Other processors' output is only known to their author.
+     * RichTextProcessor the HTML with resolved links, or null when there is none.
+     * Other processors' output is only known to their author.
      */
     private static function processorSchema(?string $processor): ?array
     {
-        return \in_array($processor, [TypoLinkProcessor::class, RouteEnhancerProcessor::class], true)
+        return \in_array($processor, [TypoLinkProcessor::class, RouteEnhancerProcessor::class, RichTextProcessor::class], true)
             ? ['oneOf' => [['type' => 'string'], ['type' => 'null']]]
             : null;
     }
