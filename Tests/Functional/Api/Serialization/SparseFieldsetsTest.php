@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MaikSchneider\TcaApi\Tests\Functional\Api\Serialization;
 
 use MaikSchneider\TcaApi\Tests\Functional\ApiFunctionalTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequest;
 
 /**
  * Functional tests for sparse fieldsets via ?fields[]=column query parameter.
@@ -144,6 +146,48 @@ final class SparseFieldsetsTest extends ApiFunctionalTestCase
             self::assertArrayHasKey('title', $member);
             self::assertArrayNotHasKey('color', $member);
             self::assertArrayNotHasKey('categories', $member);
+        }
+    }
+
+    // ── Parameter as an OpenAPI client sends it ───────────────────────────────
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function specOperationProvider(): array
+    {
+        return [
+            'show' => ['/_api/articles/{uid}', '/_api/articles/1'],
+            'list' => ['/_api/articles', '/_api/articles'],
+        ];
+    }
+
+    #[DataProvider('specOperationProvider')]
+    public function testFieldsParameterSerializedFromTheSpecRestrictsColumns(string $specPath, string $requestPath): void
+    {
+        $spec = $this->decodeResponseBody($this->executeApiRequest('/_api/openapi.json'));
+        $parameters = array_values(array_filter(
+            $spec['paths'][$specPath]['get']['parameters'],
+            static fn (array $parameter): bool => str_starts_with($parameter['name'], 'fields'),
+        ));
+        self::assertCount(1, $parameters);
+        [$parameter] = $parameters;
+        self::assertSame('form', $parameter['style'] ?? 'form');
+        self::assertTrue($parameter['explode']);
+
+        // form + explode: the parameter name repeats once per value.
+        $query = implode('&', array_map(
+            static fn (string $value): string => rawurlencode($parameter['name']) . '=' . rawurlencode($value),
+            ['title', 'color_id'],
+        ));
+        $body = $this->decodeResponseBody($this->executeFrontendSubRequest(new InternalRequest($this->apiHost . $requestPath . '?' . $query)));
+
+        $records = $body['hydra:member'] ?? [$body];
+        self::assertNotEmpty($records);
+        foreach ($records as $record) {
+            $keys = array_keys($record);
+            sort($keys);
+            self::assertSame(['@id', '@type', 'color_id', 'title', 'uid'], $keys);
         }
     }
 

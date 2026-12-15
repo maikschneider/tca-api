@@ -142,7 +142,7 @@ See :ref:`sorting` for configuration details.
 Sparse fieldsets
 ================
 
-Use the ``fields`` parameter to request only specific columns:
+Use the ``fields[]`` parameter to request only specific columns:
 
 ..  code-block:: text
 

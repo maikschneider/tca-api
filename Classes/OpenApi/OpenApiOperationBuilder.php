@@ -46,13 +46,7 @@ final readonly class OpenApiOperationBuilder
             'tags' => [$config->tagName()],
             'x-typo3-access-role' => $this->accessRoleValue($config->securityRole('show')),
             'parameters' => [
-                [
-                    'name' => 'fields',
-                    'in' => 'query',
-                    'description' => 'Sparse fieldset: only return the specified columns and virtual properties (plus @type, @id, uid)',
-                    'explode' => true,
-                    'schema' => ['type' => 'array', 'items' => ['type' => 'string']],
-                ],
+                $this->fieldsParameter(),
                 ...$this->previewParameters($config),
             ],
             'responses' => [
@@ -292,15 +286,26 @@ final readonly class OpenApiOperationBuilder
             ];
         }
 
-        $params[] = [
-            'name' => 'fields',
+        $params[] = $this->fieldsParameter();
+
+        return $params;
+    }
+
+    /**
+     * PHP keeps only the last of repeated plain names, so the list is sent as fields[].
+     *
+     * @return array<string, mixed>
+     */
+    private function fieldsParameter(): array
+    {
+        return [
+            'name' => 'fields[]',
             'in' => 'query',
             'description' => 'Sparse fieldset: only return the specified columns and virtual properties (plus @type, @id, uid)',
+            'style' => 'form',
             'explode' => true,
             'schema' => ['type' => 'array', 'items' => ['type' => 'string']],
         ];
-
-        return $params;
     }
 
     /**
