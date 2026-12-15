@@ -86,6 +86,26 @@ final class RichTextProcessorTest extends ApiFunctionalTestCase
         self::assertSame('<p>file</p>', $this->fetchArticle()['teaser']);
     }
 
+    public function testLinkToFolderInMissingStorageIsUnwrapped(): void
+    {
+        $this->insertArticle(['teaser' => '<p><a href="t3://folder?storage=999&amp;identifier=/missing/">folder</a></p>']);
+        $this->registerArticleResource();
+
+        self::assertSame('<p>folder</p>', $this->fetchArticle()['teaser']);
+    }
+
+    public function testStoredTargetWinsOverThePageTarget(): void
+    {
+        $this->getConnectionPool()->getConnectionForTable('pages')->update('pages', ['target' => '_top'], ['uid' => 1]);
+        $this->insertArticle(['teaser' => '<a href="t3://page?uid=1" target="_blank">home</a> <a href="t3://page?uid=1">top</a>']);
+        $this->registerArticleResource();
+
+        self::assertSame(
+            '<a href="http://localhost/" target="_blank">home</a> <a href="http://localhost/" target="_top">top</a>',
+            $this->fetchArticle()['teaser'],
+        );
+    }
+
     public function testRecordLinkStaysAsStored(): void
     {
         $html = '<a href="t3://record?identifier=news&amp;uid=1">news</a>';

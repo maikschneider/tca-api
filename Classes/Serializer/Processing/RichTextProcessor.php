@@ -87,9 +87,21 @@ final readonly class RichTextProcessor implements ColumnProcessorInterface
 
             return;
         }
+        // LinkService falls back to the raw URL for a typolink it cannot resolve,
+        // e.g. a folder in a removed storage, so the "resolved" link is still t3://.
+        $url = $linkResult->getUrl();
+        if ($url === '' || str_starts_with($url, 't3://')) {
+            $this->unwrap($anchor);
 
+            return;
+        }
+
+        $anchor->setAttribute('href', $url);
+        // Attributes the editor stored (e.g. target, title) win over those the link builder derives.
         foreach (array_filter($linkResult->getAttributes()) as $name => $attributeValue) {
-            $anchor->setAttribute($name, (string)$attributeValue);
+            if (!$anchor->hasAttribute($name)) {
+                $anchor->setAttribute($name, (string)$attributeValue);
+            }
         }
     }
 
