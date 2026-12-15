@@ -11,6 +11,7 @@ use MaikSchneider\TcaApi\Dispatcher\RequestDispatcher;
 use MaikSchneider\TcaApi\Serializer\Processing\ColumnProcessorInterface;
 use MaikSchneider\TcaApi\Serializer\Processing\PreloadingProcessorInterface;
 use MaikSchneider\TcaApi\Serializer\Processing\ProcessorGuard;
+use MaikSchneider\TcaApi\Serializer\Processing\RichTextProcessor;
 use MaikSchneider\TcaApi\Serializer\Processing\TypoLinkProcessor;
 use MaikSchneider\TcaApi\Tca\RelationCardinality;
 use Psr\Http\Message\ServerRequestInterface;
@@ -150,14 +151,13 @@ final class ResourceSerializer
                     $value = $this->decodeJsonValue($value);
                 }
 
-                // Auto-apply TypoLinkProcessor for type=link columns without explicit processor
-                $isLinkField = ($GLOBALS['TCA'][$config->table]['columns'][$column]['config']['type'] ?? '') === 'link';
-                if (!$isProcessorDefined && $isLinkField) {
-                    $processor = $this->processorGuard->instantiate(TypoLinkProcessor::class, $config->table, $column, $uid);
-                    $result[$column] = $processor instanceof TypoLinkProcessor
+                $defaultProcessor = $isProcessorDefined ? null : self::defaultProcessorFor($field->getConfiguration());
+                if ($defaultProcessor !== null) {
+                    $processor = $this->processorGuard->instantiate($defaultProcessor, $config->table, $column, $uid);
+                    $result[$column] = $processor instanceof ColumnProcessorInterface
                         ? $this->processorGuard->run(
                             static fn () => $processor->process($value, $columnDef, ['serializedRow' => $result, 'rawRow' => $row, 'request' => $preloaded['__request'] ?? null]),
-                            TypoLinkProcessor::class,
+                            $defaultProcessor,
                             $config->table,
                             $column,
                             $uid,
@@ -411,6 +411,22 @@ final class ResourceSerializer
             $column,
             $uid,
         );
+    }
+
+    /**
+     * Processor for columns without one: link columns and rich text hold typolinks
+     * that only resolve server-side.
+     *
+     * @param array<string, mixed> $fieldConfiguration TCA config of the column in the record's type
+     * @return class-string<ColumnProcessorInterface>|null
+     */
+    private static function defaultProcessorFor(array $fieldConfiguration): ?string
+    {
+        return match (true) {
+            ($fieldConfiguration['type'] ?? '') === 'link' => TypoLinkProcessor::class,
+            ($fieldConfiguration['type'] ?? '') === 'text' && (bool)($fieldConfiguration['enableRichtext'] ?? false) => RichTextProcessor::class,
+            default => null,
+        };
     }
 
     /** Returns the TcaSchema for a table, cached to avoid repeated factory calls per collection row. */

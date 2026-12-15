@@ -42,6 +42,18 @@ final class CacheTagCollector
     }
 
     /**
+     * Tags a response that links to a page, since editing, moving or restoring the page
+     * changes the URL or whether the link resolves at all. DataHandler flushes
+     * pageId_<default language uid> for changes to the page and to its translations;
+     * API writes flush pages_<uid>.
+     */
+    public function addPageLinkTags(int $pageId): void
+    {
+        $this->addTag('pageId_' . $pageId);
+        $this->addTag('pages_' . $pageId);
+    }
+
+    /**
      * @return string[] Unique collected cache tags
      */
     public function getTags(): array

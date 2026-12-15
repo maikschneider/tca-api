@@ -14,7 +14,9 @@ use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Context\VisibilityAspect;
 use TYPO3\CMS\Core\Context\WorkspaceAspect;
+use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Http\ServerRequest;
+use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
 /**
@@ -202,6 +204,36 @@ final class TypoLinkLanguageTest extends ApiFunctionalTestCase
         self::assertTrue($resolver->isPageAvailable(935, $language, $request));
         $context->setAspect('visibility', new VisibilityAspect());
         self::assertFalse($resolver->isPageAvailable(935, $language, $request));
+    }
+
+    #[Test]
+    public function hidingTheLinkedTranslationRefreshesTheCachedResponse(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../../Fixtures/be_users.csv');
+        $GLOBALS['LANG'] = $this->get(LanguageServiceFactory::class)
+            ->createFromUserPreferences($this->setUpBackendUser(2));
+        $this->registerResource('link-articles', [
+            'general' => [
+                'table' => 'tx_myext_domain_model_article',
+                'resourceName' => 'link-articles',
+                'resourceType' => 'Article',
+                'operations' => ['show'],
+            ],
+            'columns' => ['article_url' => ['groups' => ['show']]],
+            'cache' => ['enabled' => true, 'lifetime' => 3600],
+        ]);
+        $this->executeApiRequest('/de/api/link-articles/7801');
+        $cached = $this->executeApiRequest('/de/api/link-articles/7800');
+        self::assertSame('http://localhost/de/ueber-uns', $this->decodeResponseBody($cached)['article_url']);
+
+        $dataHandler = $this->get(DataHandler::class);
+        $dataHandler->start(['pages' => [901 => ['hidden' => 1]]], []);
+        $dataHandler->process_datamap();
+
+        $response = $this->executeApiRequest('/de/api/link-articles/7800');
+        self::assertSame('MISS', $response->getHeaderLine('X-TCA-API-Cache'));
+        self::assertSame('http://localhost/de/about', $this->decodeResponseBody($response)['article_url']);
+        self::assertSame('HIT', $this->executeApiRequest('/de/api/link-articles/7801')->getHeaderLine('X-TCA-API-Cache'));
     }
 
     #[Test]

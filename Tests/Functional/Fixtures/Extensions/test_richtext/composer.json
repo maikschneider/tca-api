@@ -1,0 +1,14 @@
+{
+	"name": "maikschneider/tca-api-test-richtext",
+	"description": "Functional test fixture: rich text and plain text columns holding typolinks",
+	"type": "typo3-cms-extension",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"maikschneider/tca-api": "*"
+	},
+	"extra": {
+		"typo3/cms": {
+			"extension-key": "test_richtext"
+		}
+	}
+}
