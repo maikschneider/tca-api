@@ -335,21 +335,16 @@ final class OpenApiSpecTest extends ApiFunctionalTestCase
         $response = $this->executeApiRequest('/_api/openapi.json');
         self::assertSame(200, $response->getStatusCode());
 
-        $body = $this->decodeResponseBody($response);
+        $paths = $this->decodeResponseBody($response)['paths'];
 
-        // Check the show operation fields parameter
-        $showParams = $body['paths']['/_api/articles/{uid}']['get']['parameters'];
-        $fieldsParam = null;
-        foreach ($showParams as $param) {
-            if ($param['name'] === 'fields') {
-                $fieldsParam = $param;
-                break;
-            }
+        foreach (['/_api/articles/{uid}', '/_api/articles'] as $path) {
+            $parameters = array_column($paths[$path]['get']['parameters'], null, 'name');
+            self::assertArrayNotHasKey('fields', $parameters, $path);
+            self::assertArrayHasKey('fields[]', $parameters, $path);
+            self::assertSame('query', $parameters['fields[]']['in']);
+            self::assertSame('form', $parameters['fields[]']['style']);
+            self::assertTrue($parameters['fields[]']['explode']);
+            self::assertSame(['type' => 'array', 'items' => ['type' => 'string']], $parameters['fields[]']['schema']);
         }
-
-        self::assertNotNull($fieldsParam, 'fields parameter should exist on show operation');
-        self::assertSame('array', $fieldsParam['schema']['type']);
-        self::assertSame('string', $fieldsParam['schema']['items']['type']);
-        self::assertArrayNotHasKey('style', $fieldsParam);
     }
 }
