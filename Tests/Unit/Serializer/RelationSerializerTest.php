@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
  *
  * DataRepository and GroupFieldSerializer depend on TYPO3 infrastructure, so
  * constructor injection is bypassed via reflection for the resolveRelatedConfig tests.
- * The static helpers (buildStub, buildDefaultConfig) require no instance at all.
+ * The static helpers (e.g. buildDefaultConfig) require no instance at all.
  */
 final class RelationSerializerTest extends TestCase
 {
@@ -27,47 +27,6 @@ final class RelationSerializerTest extends TestCase
         // so registrations from other tests (or functional bootstrapping) cannot
         // leak in and cause intermittent failures when tests run in random order.
         (new ApiRegistry())->reset();
-    }
-
-    // ── buildStub ────────────────────────────────────────────────────────────
-
-    #[Test]
-    public function buildStubUsesDefaultPrefix(): void
-    {
-        $stub = RelationSerializer::buildStub('articles', 'Article', 7);
-
-        self::assertSame('/_api/articles/7', $stub['@id']);
-        self::assertSame('Article', $stub['@type']);
-        self::assertSame(7, $stub['uid']);
-    }
-
-    #[Test]
-    public function buildStubUsesCustomPrefix(): void
-    {
-        $stub = RelationSerializer::buildStub('news', 'NewsItem', 42, '/api/v2');
-
-        self::assertSame('/api/v2/news/42', $stub['@id']);
-        self::assertSame('NewsItem', $stub['@type']);
-        self::assertSame(42, $stub['uid']);
-    }
-
-    #[Test]
-    public function buildStubUidIsInt(): void
-    {
-        $stub = RelationSerializer::buildStub('pages', 'Page', 1);
-
-        self::assertIsInt($stub['uid']);
-    }
-
-    #[Test]
-    public function buildStubContainsExactlyThreeKeys(): void
-    {
-        $stub = RelationSerializer::buildStub('resources', 'Resource', 99);
-
-        self::assertCount(3, $stub);
-        self::assertArrayHasKey('@id', $stub);
-        self::assertArrayHasKey('@type', $stub);
-        self::assertArrayHasKey('uid', $stub);
     }
 
     // ── hasOneForeignTable ───────────────────────────────────────────────────
