@@ -40,7 +40,6 @@ return [
         'phpstan-baseline.neon',
         'phpunit.xml',
         'rector.php',
-        'renovate.json',
         'SECURITY.md',
         'spectral.yaml',
     ],
