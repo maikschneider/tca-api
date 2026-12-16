@@ -28,8 +28,6 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  */
 final class RelationSerializer
 {
-    private const DEFAULT_API_PREFIX = '/_api';
-
     public function __construct(
         private readonly DataRepository $dataRepository,
         private readonly ApiRegistry $apiRegistry,
@@ -375,11 +373,6 @@ final class RelationSerializer
         return $relatedConfig?->isAddressable() === true
             ? $apiPrefix . '/' . $resourceName . '/' . $uid
             : $uid;
-    }
-
-    public static function buildStub(string $resourceName, string $resourceType, int $uid, string $apiPrefix = self::DEFAULT_API_PREFIX): array
-    {
-        return ['@id' => $apiPrefix . '/' . $resourceName . '/' . $uid, '@type' => $resourceType, 'uid' => $uid];
     }
 
     /** JSON-LD type of records from a table with no API registration, e.g. tx_news_domain_model_tag → TxNewsDomainModelTag. */
