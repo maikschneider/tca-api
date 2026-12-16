@@ -22,6 +22,5 @@ Tests/Fixtures/**                                 linguist-vendored
 /phpstan-baseline.neon                            export-ignore
 /phpunit.xml                                      export-ignore
 /rector.php                                       export-ignore
-/renovate.json                                    export-ignore
 /Resources/Public/ApiPlatformAdmin                export-ignore
 /packaging_exclude.php                            export-ignore
