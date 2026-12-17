@@ -13,3 +13,12 @@ $GLOBALS['TCA']['tx_myext_domain_model_article']['columns']['related_items_mm'] 
         'MM'      => 'tx_testmultitablemm_article_items_mm',
     ],
 ];
+
+// A wildcard group without MM, which the API does not support.
+$GLOBALS['TCA']['tx_myext_domain_model_article']['columns']['related_any'] = [
+    'label'  => 'Related records of any table',
+    'config' => [
+        'type'    => 'group',
+        'allowed' => '*',
+    ],
+];
