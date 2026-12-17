@@ -157,6 +157,9 @@ decoded before output; sensitive types are excluded entirely.
    * - ``password``
      - **Excluded** — never appears in API responses
      - *(column omitted)*
+   * - ``group`` with ``allowed: '*'`` and no ``MM`` + ``MM_oppositeUsage``
+     - Excluded in default mode; declaring the column fails at boot
+     - *(column omitted)*
    * - ``input``, ``text``, ``number``, ``email``, ``color``, ``country``,
        ``slug``, ``radio``, ``select`` (static)
      - Raw DB value

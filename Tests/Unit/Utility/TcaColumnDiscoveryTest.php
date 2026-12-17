@@ -63,4 +63,24 @@ final class TcaColumnDiscoveryTest extends TestCase
 
         unset($GLOBALS['TCA']['test_normal_table']);
     }
+
+    #[Test]
+    public function wildcardGroupColumnsAreIncludedOnlyAsTheReverseSideOfAnMmRelation(): void
+    {
+        $GLOBALS['TCA']['test_wildcard_table'] = [
+            'ctrl' => [],
+            'columns' => [
+                'reverse_mm' => ['config' => ['type' => 'group', 'allowed' => '*', 'MM' => 'mm', 'MM_oppositeUsage' => ['pages' => ['categories']]]],
+                'no_mm' => ['config' => ['type' => 'group', 'allowed' => '*']],
+                'no_opposite_usage' => ['config' => ['type' => 'group', 'allowed' => '*', 'MM' => 'mm']],
+                'listed' => ['config' => ['type' => 'group', 'allowed' => 'pages']],
+            ],
+        ];
+
+        $result = TcaColumnDiscovery::getExposableColumnNames('test_wildcard_table');
+
+        self::assertSame(['reverse_mm', 'listed'], $result);
+
+        unset($GLOBALS['TCA']['test_wildcard_table']);
+    }
 }
