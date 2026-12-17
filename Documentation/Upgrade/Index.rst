@@ -19,7 +19,9 @@ after the update:
 
 *   Since 2.5 the cache is in the cache group ``pages``, so
     ``vendor/bin/typo3 cache:flush`` and :guilabel:`Flush frontend caches` in
-    the backend empty it (see :ref:`caching`).
+    the backend empty it (see :ref:`caching`). If you set
+    ``cacheConfigurations['tca_api']['groups']`` without ``pages``,
+    :guilabel:`Flush frontend caches` skips it; use ``cache:flush``.
 *   In 2.4 and older the cache is in no group and ``cache:flush`` skips it.
     Use :guilabel:`Admin Tools → Maintenance → Flush TYPO3 and PHP Cache`,
     which flushes every configured cache.
@@ -46,8 +48,10 @@ Required actions
     ``INVALID_VALUE`` when a ``type: select`` value is not one of the column's
     items or, on a ``foreign_table`` select, not an existing record. Items added
     by ``TCEFORM`` page TSconfig (``addItems``) are not known to the API: set
-    ``'tcaValidation' => false`` on such a column to accept them. Clients must
-    handle the ``422`` (see :ref:`validation-select-values`).
+    ``'tcaValidation' => false`` on such a column to accept them. This drops
+    every validator derived from TCA for the column, including ``required``:
+    declare the ones you still need in the column config. Clients must handle
+    the ``422`` (see :ref:`validation-select-values`).
 *   **An invalid sort direction answers** ``400``. A direction other than
     ``asc`` or ``desc``, or an array as direction, was sorted ascending or
     failed with ``500``. Clients sending such values now get ``400 Bad Request``
@@ -143,10 +147,11 @@ Required actions
 *   **Embedded records follow the related resource.** An embed is what the
     related resource serves to anyone for the operation: it must offer
     ``list``/``show`` and be ``PUBLIC`` for it, and the record must lie within
-    its storage pages and record types. A table without a resource embeds only
-    with ``embed.columns``. Otherwise the relation renders a reference. Add a
-    resource or ``embed.columns`` where you relied on embedding (see
-    :ref:`embed-access`).
+    its storage pages and record types. Since 2.3.2 an embed-only resource
+    (``'operations' => []``) counts as offering both. A table without a
+    resource embeds only with ``embed.columns``. Otherwise the relation renders
+    a reference. Add a resource or ``embed.columns`` where you relied on
+    embedding (see :ref:`embed-access`).
 *   **Column** ``groups`` **apply per write operation.** In explicit mode a
     column with ``groups`` naming ``create`` only is no longer written by
     ``update``; add ``update`` where clients change it.
