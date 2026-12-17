@@ -1,0 +1,5 @@
+services:
+  MaikSchneider\TcaApiTestFailingPageRecord\FailingPageRecordListener:
+    tags:
+      - name: event.listener
+        event: TYPO3\CMS\Core\Domain\Event\RecordCreationEvent

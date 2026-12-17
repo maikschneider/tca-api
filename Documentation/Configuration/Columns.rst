@@ -241,6 +241,9 @@ built-in processors:
    ``<f:transform.html>``: each link is built through the core ``LinkFactory`` as an
    absolute URL in the request language. A link that does not resolve, e.g. to a
    deleted page or a missing file, is replaced by its content, as the frontend does.
+   So is a link whose building throws, e.g. in a ``RecordCreationEvent`` listener:
+   it is logged as a warning with table, uid, column and link, and the rest of the
+   field is returned (re-thrown with ``tca_api.debugMode``).
    Record links (``t3://record``) and other links stay as stored.
 
 ``RouteEnhancerProcessor``

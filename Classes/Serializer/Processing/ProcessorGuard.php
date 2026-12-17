@@ -121,7 +121,7 @@ final class ProcessorGuard
      * setting cannot be resolved (no request, no site) so the guard degrades rather
      * than throwing in contexts that have no site context at all.
      */
-    private function isDebugMode(): bool
+    public function isDebugMode(): bool
     {
         $request = $GLOBALS['TYPO3_REQUEST'] ?? null;
         if (!$request instanceof ServerRequestInterface) {
