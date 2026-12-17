@@ -80,25 +80,45 @@ final class RichTextFailingLinkTest extends ApiFunctionalTestCase
         self::assertStringContainsString('Setup array has not been initialized.', $log);
     }
 
-    public function testFailingLinkIsRethrownInDebugMode(): void
+    public function testFailingLinkIsRethrownWhenTheRequestedSiteIsInDebugMode(): void
     {
-        $site = new Site('main', 1, [
-            'base' => 'http://localhost/',
-            'languages' => [['languageId' => 0, 'title' => 'English', 'locale' => 'en_US', 'base' => '/']],
-            'settings' => ['tca_api' => ['debugMode' => true]],
-        ]);
-        $request = (new ServerRequest('http://localhost/_api/richtext-articles/1'))
-            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_FE)
-            ->withAttribute('site', $site)
-            ->withAttribute('language', $site->getDefaultLanguage());
-        $GLOBALS['TYPO3_REQUEST'] = $request;
+        $GLOBALS['TYPO3_REQUEST'] = $this->requestForSite(debugMode: false);
 
         $this->expectExceptionCode(1700841298);
 
-        $this->get(RichTextProcessor::class)->process(
+        $this->processFailingLink($this->requestForSite(debugMode: true));
+    }
+
+    public function testFailingLinkIsUnwrappedWhenTheRequestedSiteIsNotInDebugMode(): void
+    {
+        $GLOBALS['TYPO3_REQUEST'] = $this->requestForSite(debugMode: true);
+
+        self::assertSame(
+            '<a href="http://localhost/">home</a> failing',
+            $this->processFailingLink($this->requestForSite(debugMode: false)),
+        );
+    }
+
+    private function processFailingLink(ServerRequest $request): mixed
+    {
+        return $this->get(RichTextProcessor::class)->process(
             '<a href="t3://page?uid=1">home</a> <a href="t3://page?uid=2">failing</a>',
             new ColumnDefinition(groups: null),
             ['serializedRow' => [], 'rawRow' => ['uid' => 1], 'request' => $request, 'table' => self::ARTICLE_TABLE, 'column' => 'teaser'],
         );
+    }
+
+    private function requestForSite(bool $debugMode): ServerRequest
+    {
+        $site = new Site('main', 1, [
+            'base' => 'http://localhost/',
+            'languages' => [['languageId' => 0, 'title' => 'English', 'locale' => 'en_US', 'base' => '/']],
+            'settings' => ['tca_api' => ['debugMode' => $debugMode]],
+        ]);
+
+        return (new ServerRequest('http://localhost/_api/richtext-articles/1'))
+            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_FE)
+            ->withAttribute('site', $site)
+            ->withAttribute('language', $site->getDefaultLanguage());
     }
 }

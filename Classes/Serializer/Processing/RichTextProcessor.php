@@ -94,7 +94,7 @@ final readonly class RichTextProcessor implements ColumnProcessorInterface
         } catch (\Throwable $throwable) {
             // Building a link runs project code (e.g. RecordCreationEvent listeners),
             // so one failing link must not cost the whole field.
-            if ($this->processorGuard->isDebugMode()) {
+            if ($this->processorGuard->isDebugMode(LinkLanguageResolver::contextRequest($context))) {
                 throw $throwable;
             }
             $this->logger->warning('TCA API rich text link could not be built', [
