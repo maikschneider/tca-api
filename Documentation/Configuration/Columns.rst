@@ -243,6 +243,13 @@ built-in processors:
    deleted page or a missing file, is replaced by its content, as the frontend does.
    Record links (``t3://record``) and other links stay as stored.
 
+   It is the default for every ``type=text`` column with ``enableRichtext`` that has
+   no explicit ``processor``. A value containing ``t3://`` is re-serialized by the
+   HTML5 parser, which also normalizes the markup around the links (e.g. quoted
+   attribute values, repaired nesting). To get the stored HTML instead, set a
+   ``processor`` of your own on the column, e.g. one that returns the value
+   unchanged.
+
 ``RouteEnhancerProcessor``
    Generates a frontend URL per record from a typed ``route`` config and
    defers URL construction to the TYPO3 site router, so any configured
