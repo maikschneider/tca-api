@@ -32,6 +32,12 @@ Workarounds:
    the page cache) from a cron job. The scheduler's "Execute console commands"
    task can't run these commands.
 
+Both lifetime workarounds apply to new entries only, so flush the ``tca_api``
+cache once after applying them. The backend page cache clear and
+``cache:flush --group=pages`` reach the responses only while the ``tca_api``
+cache is in the group ``pages`` (the default, see :ref:`caching`); with custom
+groups, flush those instead.
+
 Fixed URL structure
 ===================
 
