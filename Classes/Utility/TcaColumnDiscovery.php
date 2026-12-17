@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MaikSchneider\TcaApi\Utility;
 
+use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
+
 /**
  * Static utility for TCA introspection — column discovery.
  */
@@ -52,13 +54,18 @@ final class TcaColumnDiscovery
         }
 
         $result = [];
+        $groupAllowedResolver = new GroupAllowedResolver();
         foreach (array_keys($tca['columns']) as $colName) {
             if (isset($excluded[$colName]) || str_starts_with((string)$colName, 't3ver_')) {
                 continue;
             }
             // Password columns must never be exposed — they contain credential hashes.
-            $colType = $tca['columns'][$colName]['config']['type'] ?? '';
-            if ($colType === 'password') {
+            $colConfig = $tca['columns'][$colName]['config'] ?? [];
+            if (($colConfig['type'] ?? '') === 'password') {
+                continue;
+            }
+            // Unreadable for the API; the loader rejects such a column only when a resource declares it.
+            if ($groupAllowedResolver->isUnsupportedWildcard($colConfig)) {
                 continue;
             }
             $result[] = (string)$colName;

@@ -214,15 +214,7 @@ final readonly class ApiDefinitionLoader
                 continue;
             }
             $tcaConfig = $tcaColumn['config'] ?? [];
-            if (!\is_array($tcaConfig) || ($tcaConfig['type'] ?? '') !== 'group') {
-                continue;
-            }
-
-            if (!$resolver->isWildcard($tcaConfig)) {
-                continue;
-            }
-
-            if (isset($tcaConfig['MM']) && $resolver->resolveOppositeUsage($tcaConfig) !== []) {
+            if (!\is_array($tcaConfig) || !$resolver->isUnsupportedWildcard($tcaConfig)) {
                 continue;
             }
 
