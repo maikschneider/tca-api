@@ -68,6 +68,7 @@
 			"MaikSchneider\\TcaApiTestAuthenticator\\": "Tests/Functional/Fixtures/Extensions/test_authenticator/Classes",
 			"MaikSchneider\\TcaApiTestCacheLifetime\\": "Tests/Functional/Fixtures/Extensions/test_cache_lifetime/Classes",
 			"MaikSchneider\\TcaApiTestEvents\\": "Tests/Functional/Fixtures/Extensions/test_events/Classes",
+			"MaikSchneider\\TcaApiTestFailingPageRecord\\": "Tests/Functional/Fixtures/Extensions/test_failing_page_record/Classes",
 			"MaikSchneider\\TcaApiTestHideOnWrite\\": "Tests/Functional/Fixtures/Extensions/test_hide_on_write/Classes",
 			"MaikSchneider\\TcaApiTestOpenApiDocument\\": "Tests/Functional/Fixtures/Extensions/test_openapi_document/Classes",
 			"MaikSchneider\\TcaApiTestPreview\\": "Tests/Functional/Fixtures/Extensions/test_preview/Classes",
