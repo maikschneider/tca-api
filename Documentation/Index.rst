@@ -67,7 +67,7 @@ validation, pagination, and access control.
 
     ..  card:: :ref:`Known Problems <known-problems>`
 
-        Current limitations, known issues, and planned features.
+        Current limitations and known issues.
 
 ..  Table of Contents
 
