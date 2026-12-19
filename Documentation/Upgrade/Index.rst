@@ -18,9 +18,9 @@ up to 2.4.
 
 See the `changelog <https://github.com/maikschneider/tca-api/blob/main/CHANGELOG.md>`__.
 
-*   Declared ``type: group`` columns with ``allowed: '*'`` need ``MM`` next to
-    ``MM_oppositeUsage``; add it or remove the column, the resource fails at
-    boot otherwise.
+*   ``type: group`` columns with ``allowed: '*'`` need ``MM`` next to
+    ``MM_oppositeUsage``: declared ones fail at boot, default-mode resources
+    leave them out. Add ``MM`` or drop the column.
 *   Handle ``422 INVALID_VALUE`` for select values outside the TCA items. For
     items added by ``TCEFORM`` ``addItems``, set ``'tcaValidation' => false``
     and redeclare the validators you need (see :ref:`validation-select-values`).
@@ -28,11 +28,11 @@ See the `changelog <https://github.com/maikschneider/tca-api/blob/main/CHANGELOG
     or backend edits no longer flush cached responses (see :ref:`caching`).
 *   Regenerate OpenAPI clients (``fields[]``, ``oneOf`` for groups over several
     tables).
-*   Check clients for resolved ``t3://`` links in rich text
-    (:ref:`column-processors`), ``fallbackType: free`` returning only records
-    in that language or in all languages, pages excepted (:ref:`languages`),
-    the backend order of MM and inline relations, and ``400`` for invalid sort
-    directions (:ref:`sorting`).
+*   Check clients for rich text with resolved ``t3://`` links and normalized
+    markup (:ref:`column-processors`), ``fallbackType: free`` returning only
+    records in that language or in all languages, pages excepted
+    (:ref:`languages`), the backend order of MM and inline relations, and
+    ``400`` for invalid sort directions (:ref:`sorting`).
 
 ..  _upgrade-2-4:
 
@@ -55,13 +55,15 @@ Security release; skip 2.3.1, 2.3.2 fixes its regressions. See the
 
 *   Use ``[AccessRole, …]`` tuples only for ``FE_GROUP`` and ``API_KEY``;
     others fail at boot (see :ref:`security`).
-*   Add a resource or ``embed.columns`` where you rely on embedding: embeds
-    follow the related resource's access (see :ref:`embed-access`).
+*   Embeds follow the related resource's access; tables without a resource
+    embed only with ``embed.columns`` (see :ref:`embed-access`).
 *   Add ``update`` to the ``groups`` of explicit-mode columns that name
     ``create`` only but that clients change.
-*   Check clients for records restricted to frontend user groups and write
+*   Check clients for records restricted to frontend user groups, write
     responses reduced to ``@id``, ``@type`` and ``uid`` for callers without
-    read access (no ``@id`` without a ``show`` operation).
+    read access (no ``@id`` without a ``show`` operation), records created
+    through a relation taking only the columns a create on their own resource
+    writes, and virtual properties shown only in their ``groups``.
 
 ..  _upgrade-2-3:
 
@@ -71,7 +73,9 @@ Security release; skip 2.3.1, 2.3.2 fixes its regressions. See the
 See the `changelog <https://github.com/maikschneider/tca-api/blob/2.3.0/CHANGELOG.md>`__.
 
 *   Make ``storagePid`` and every ``readStoragePids`` entry an integer or a
-    ``{$site.setting}`` placeholder (``'*'`` stays valid); anything else fails
-    at boot (see :ref:`site-storage-pages`).
+    ``{$site.setting}`` placeholder (``readStoragePids => '*'`` stays valid);
+    anything else fails at boot (see :ref:`site-storage-pages`).
 *   Regenerate OpenAPI clients: column types, nullability and schema names
     changed.
+*   Check clients for uids instead of IRIs, and embeds without ``@id``, on
+    relations to resources the site doesn't serve.
