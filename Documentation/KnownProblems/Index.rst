@@ -54,6 +54,27 @@ An embedded relation contains every related record its resource serves.
 Filters, including relation paths, select the records of the requested
 resource, not which of their related records are rendered.
 
+Record links in rich text stay unresolved
+=========================================
+
+The ``RichTextProcessor`` builds page, file and folder links, but leaves record
+links (``t3://record?…``) as stored: their configuration lives in the frontend
+TypoScript (``config.recordLinks``), which the API doesn't load. For the same
+reason, a link whose building needs that TypoScript, e.g. in a
+``RecordCreationEvent`` listener, fails and is replaced by its content (see
+:ref:`column-processors`). Clients have to resolve record links themselves, or
+the column needs a ``processor`` of its own.
+
+Lists and objects from callbacks are typed as string
+====================================================
+
+The ``type`` of a virtual property accepts scalar types only, so a virtual
+property ``callback`` that returns a list or an object is described as
+``string`` in the OpenAPI document, and clients generated from it get the wrong
+type (`#309 <https://github.com/maikschneider/tca-api/issues/309>`__). Correct
+the schema in a
+:ref:`ModifyOpenApiDocumentEvent <events-modify-openapi-document>` listener.
+
 Reporting issues
 ================
 
