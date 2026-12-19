@@ -87,6 +87,18 @@ final readonly class GroupAllowedResolver
     }
 
     /**
+     * True for a `type=group` column with `allowed='*'` that lacks `MM` or
+     * `MM_oppositeUsage`: the API can only read the wildcard form as the
+     * reverse side of an MM relation.
+     */
+    public function isUnsupportedWildcard(array $fieldConfig): bool
+    {
+        return ($fieldConfig['type'] ?? null) === 'group'
+            && $this->isWildcard($fieldConfig)
+            && (!isset($fieldConfig['MM']) || $this->resolveOppositeUsage($fieldConfig) === []);
+    }
+
+    /**
      * True when the column sits on the reverse side of an MM relation — either
      * the legacy `MM_opposite_field` form (forward-side declares which field on
      * the reverse table holds the opposite) or the polymorphic `MM_oppositeUsage`

@@ -7,6 +7,7 @@ namespace MaikSchneider\TcaApi\Serializer\Processing;
 use MaikSchneider\TcaApi\Cache\CacheTagCollector;
 use MaikSchneider\TcaApi\Configuration\ColumnDefinition;
 use Masterminds\HTML5;
+use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Core\LinkHandling\LinkService;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
@@ -21,7 +22,9 @@ use TYPO3\CMS\Frontend\Typolink\UnableToLinkException;
  * HTML5 parser and every typolink goes through the LinkFactory, which applies
  * the request language and page visibility. A link the LinkFactory cannot build,
  * e.g. to a deleted page or a page unavailable in the request language, is
- * unwrapped to its content like the frontend does.
+ * unwrapped to its content like the frontend does. So is a link whose building
+ * throws, e.g. in a RecordCreationEvent listener: the failure is logged as a
+ * warning and the rest of the field stays intact.
  */
 final readonly class RichTextProcessor implements ColumnProcessorInterface
 {
@@ -30,6 +33,8 @@ final readonly class RichTextProcessor implements ColumnProcessorInterface
         private LinkFactory $linkFactory,
         private LinkService $linkService,
         private CacheTagCollector $cacheTagCollector,
+        private ProcessorGuard $processorGuard,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -51,14 +56,14 @@ final readonly class RichTextProcessor implements ColumnProcessorInterface
 
         foreach (iterator_to_array($root->getElementsByTagName('a')) as $anchor) {
             if (str_starts_with($anchor->getAttribute('href'), 't3://')) {
-                $this->resolveAnchor($anchor, $contentObjectRenderer);
+                $this->resolveAnchor($anchor, $contentObjectRenderer, $context);
             }
         }
 
         return $this->htmlParser->saveHTML($root->childNodes);
     }
 
-    private function resolveAnchor(\DOMElement $anchor, ContentObjectRenderer $contentObjectRenderer): void
+    private function resolveAnchor(\DOMElement $anchor, ContentObjectRenderer $contentObjectRenderer, array $context): void
     {
         $typolink = $anchor->getAttribute('href');
         try {
@@ -83,6 +88,25 @@ final readonly class RichTextProcessor implements ColumnProcessorInterface
                 $contentObjectRenderer,
             );
         } catch (UnableToLinkException) {
+            $this->unwrap($anchor);
+
+            return;
+        } catch (\Throwable $throwable) {
+            // Building a link runs project code (e.g. RecordCreationEvent listeners),
+            // so one failing link must not cost the whole field.
+            if ($this->processorGuard->isDebugMode(LinkLanguageResolver::contextRequest($context))) {
+                throw $throwable;
+            }
+            $this->logger->warning('TCA API rich text link could not be built', [
+                'table'     => $context['table'] ?? null,
+                'uid'       => $context['rawRow']['uid'] ?? null,
+                'column'    => $context['column'] ?? null,
+                'link'      => $typolink,
+                'exception' => $throwable::class,
+                'message'   => $throwable->getMessage(),
+                'file'      => $throwable->getFile(),
+                'line'      => $throwable->getLine(),
+            ]);
             $this->unwrap($anchor);
 
             return;

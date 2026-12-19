@@ -156,7 +156,7 @@ final class ResourceSerializer
                     $processor = $this->processorGuard->instantiate($defaultProcessor, $config->table, $column, $uid);
                     $result[$column] = $processor instanceof ColumnProcessorInterface
                         ? $this->processorGuard->run(
-                            static fn () => $processor->process($value, $columnDef, ['serializedRow' => $result, 'rawRow' => $row, 'request' => $preloaded['__request'] ?? null]),
+                            static fn () => $processor->process($value, $columnDef, ['serializedRow' => $result, 'rawRow' => $row, 'request' => $preloaded['__request'] ?? null, 'table' => $config->table, 'column' => $column]),
                             $defaultProcessor,
                             $config->table,
                             $column,
@@ -405,7 +405,7 @@ final class ResourceSerializer
         }
 
         return $this->processorGuard->run(
-            static fn () => $processor->process($value, $columnDef, ['serializedRow' => $serializedRow, 'rawRow' => $rawRow, 'request' => $preloaded['__request'] ?? null]),
+            static fn () => $processor->process($value, $columnDef, ['serializedRow' => $serializedRow, 'rawRow' => $rawRow, 'request' => $preloaded['__request'] ?? null, 'table' => $apiConfig->table, 'column' => $column]),
             $processorClass,
             $apiConfig->table,
             $column,
