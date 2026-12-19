@@ -69,6 +69,10 @@ validation, pagination, and access control.
 
         Current limitations and known issues.
 
+    ..  card:: :ref:`Upgrade <upgrade>`
+
+        What to check when updating from 2.2 or later.
+
 ..  Table of Contents
 
 ..  toctree::
@@ -82,3 +86,4 @@ validation, pagination, and access control.
     ApiUsage/Index
     Developer/Index
     KnownProblems/Index
+    Upgrade/Index
