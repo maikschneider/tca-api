@@ -50,10 +50,6 @@ validation, pagination, and access control.
 
         How to install and set up the extension via Composer and TYPO3 site sets.
 
-    ..  card:: :ref:`Upgrade <upgrade>`
-
-        What to change and check when updating from 2.2 or later.
-
     ..  card:: :ref:`Configuration <configuration>`
 
         Complete reference for resource definitions, columns, filters, sorting,
@@ -73,6 +69,10 @@ validation, pagination, and access control.
 
         Current limitations and known issues.
 
+    ..  card:: :ref:`Upgrade <upgrade>`
+
+        What to check when updating from 2.2 or later.
+
 ..  Table of Contents
 
 ..  toctree::
@@ -82,8 +82,8 @@ validation, pagination, and access control.
 
     Introduction/Index
     Installation/Index
-    Upgrade/Index
     Configuration/Index
     ApiUsage/Index
     Developer/Index
     KnownProblems/Index
+    Upgrade/Index
