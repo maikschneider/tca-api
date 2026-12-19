@@ -18,8 +18,9 @@ up to 2.4.
 
 See the `changelog <https://github.com/maikschneider/tca-api/blob/main/CHANGELOG.md>`__.
 
-*   Add ``MM`` to declared ``type: group`` columns with ``allowed: '*'`` or
-    remove them; the resource fails at boot otherwise.
+*   Declared ``type: group`` columns with ``allowed: '*'`` need ``MM`` next to
+    ``MM_oppositeUsage``; add it or remove the column, the resource fails at
+    boot otherwise.
 *   Handle ``422 INVALID_VALUE`` for select values outside the TCA items. For
     items added by ``TCEFORM`` ``addItems``, set ``'tcaValidation' => false``
     and redeclare the validators you need (see :ref:`validation-select-values`).
@@ -28,17 +29,29 @@ See the `changelog <https://github.com/maikschneider/tca-api/blob/main/CHANGELOG
 *   Regenerate OpenAPI clients (``fields[]``, ``oneOf`` for groups over several
     tables).
 *   Check clients for resolved ``t3://`` links in rich text
-    (:ref:`column-processors`), ``fallbackType: free`` returning translated
-    records only (:ref:`languages`), the backend order of MM and inline
-    relations, and ``400`` for invalid sort directions (:ref:`sorting`).
+    (:ref:`column-processors`), ``fallbackType: free`` returning only records
+    in that language or in all languages, pages excepted (:ref:`languages`),
+    the backend order of MM and inline relations, and ``400`` for invalid sort
+    directions (:ref:`sorting`).
 
 ..  _upgrade-2-4:
 
 2.3 to 2.4
 ==========
 
-Includes the security release 2.3.1; see the `changelog
-<https://github.com/maikschneider/tca-api/blob/2.4.0/CHANGELOG.md>`__.
+See the `changelog <https://github.com/maikschneider/tca-api/blob/2.4.0/CHANGELOG.md>`__.
+
+*   Check clients for live reads without workspace records (:ref:`preview`),
+    page links in the request language and translations with their own file
+    references.
+
+..  _upgrade-2-3-2:
+
+2.3.0 to 2.3.2
+==============
+
+Security release; skip 2.3.1, 2.3.2 fixes its regressions. See the
+`changelog <https://github.com/maikschneider/tca-api/blob/2.3.2/CHANGELOG.md>`__.
 
 *   Use ``[AccessRole, …]`` tuples only for ``FE_GROUP`` and ``API_KEY``;
     others fail at boot (see :ref:`security`).
@@ -46,10 +59,9 @@ Includes the security release 2.3.1; see the `changelog
     follow the related resource's access (see :ref:`embed-access`).
 *   Add ``update`` to the ``groups`` of explicit-mode columns that name
     ``create`` only but that clients change.
-*   Check clients for live reads without workspace records (:ref:`preview`),
-    page links in the request language, translations with their own file
-    references, records restricted to frontend user groups, and write responses
-    with only ``@id``, ``@type`` and ``uid`` for callers without read access.
+*   Check clients for records restricted to frontend user groups and write
+    responses reduced to ``@id``, ``@type`` and ``uid`` for callers without
+    read access (no ``@id`` without a ``show`` operation).
 
 ..  _upgrade-2-3:
 
@@ -58,8 +70,8 @@ Includes the security release 2.3.1; see the `changelog
 
 See the `changelog <https://github.com/maikschneider/tca-api/blob/2.3.0/CHANGELOG.md>`__.
 
-*   Use integers or ``{$site.setting}`` placeholders for ``storagePid`` and
-    ``readStoragePids``; anything else fails at boot (see
-    :ref:`site-storage-pages`).
+*   Make ``storagePid`` and every ``readStoragePids`` entry an integer or a
+    ``{$site.setting}`` placeholder (``'*'`` stays valid); anything else fails
+    at boot (see :ref:`site-storage-pages`).
 *   Regenerate OpenAPI clients: column types, nullability and schema names
     changed.
