@@ -1,0 +1,19 @@
+{
+	"name": "maikschneider/tca-api-test-failing-page-record",
+	"description": "Functional test fixture: a RecordCreationEvent listener that throws for one page",
+	"type": "typo3-cms-extension",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"maikschneider/tca-api": "*"
+	},
+	"autoload": {
+		"psr-4": {
+			"MaikSchneider\\TcaApiTestFailingPageRecord\\": "Classes/"
+		}
+	},
+	"extra": {
+		"typo3/cms": {
+			"extension-key": "test_failing_page_record"
+		}
+	}
+}

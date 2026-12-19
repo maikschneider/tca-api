@@ -157,6 +157,9 @@ decoded before output; sensitive types are excluded entirely.
    * - ``password``
      - **Excluded** — never appears in API responses
      - *(column omitted)*
+   * - ``group`` with ``allowed: '*'`` and no ``MM`` + ``MM_oppositeUsage``
+     - Excluded in default mode; declaring the column fails at boot
+     - *(column omitted)*
    * - ``input``, ``text``, ``number``, ``email``, ``color``, ``country``,
        ``slug``, ``radio``, ``select`` (static)
      - Raw DB value
@@ -241,7 +244,17 @@ built-in processors:
    ``<f:transform.html>``: each link is built through the core ``LinkFactory`` as an
    absolute URL in the request language. A link that does not resolve, e.g. to a
    deleted page or a missing file, is replaced by its content, as the frontend does.
+   So is a link whose building throws, e.g. in a ``RecordCreationEvent`` listener:
+   it is logged as a warning with table, uid, column and link, and the rest of the
+   field is returned (re-thrown with ``tca_api.debugMode``).
    Record links (``t3://record``) and other links stay as stored.
+
+   It is the default for every ``type=text`` column with ``enableRichtext`` that has
+   no explicit ``processor``. A value containing ``t3://`` is re-serialized by the
+   HTML5 parser, which also normalizes the markup around the links (e.g. quoted
+   attribute values, repaired nesting). To get the stored HTML instead, set a
+   ``processor`` of your own on the column, e.g. one that returns the value
+   unchanged.
 
 ``RouteEnhancerProcessor``
    Generates a frontend URL per record from a typed ``route`` config and
