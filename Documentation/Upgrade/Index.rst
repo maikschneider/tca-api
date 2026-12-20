@@ -20,8 +20,8 @@ See the `changelog <https://github.com/maikschneider/tca-api/blob/main/CHANGELOG
 
 *   ``type: group`` columns with ``allowed: '*'`` need ``MM`` next to
     ``MM_oppositeUsage``: declared ones fail at boot, default-mode resources
-    leave them out. Drop the column, or add ``MM`` and move values stored in
-    the field to the MM table.
+    leave them out and ignore values written to them. Drop the column, or add
+    ``MM`` and move values stored in the field to the MM table.
 *   Handle ``422 INVALID_VALUE`` for select values outside the TCA items or
     without a record in the ``foreign_table``. For items added by ``TCEFORM``
     ``addItems``, set ``'tcaValidation' => false`` and redeclare the
