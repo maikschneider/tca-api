@@ -20,7 +20,8 @@ See the `changelog <https://github.com/maikschneider/tca-api/blob/main/CHANGELOG
 
 *   ``type: group`` columns with ``allowed: '*'`` need ``MM`` next to
     ``MM_oppositeUsage``: declared ones fail at boot, default-mode resources
-    leave them out. Add ``MM`` or drop the column.
+    leave them out. Drop the column, or add ``MM`` and move values stored in
+    the field to the MM table.
 *   Handle ``422 INVALID_VALUE`` for select values outside the TCA items or
     without a record in the ``foreign_table``. For items added by ``TCEFORM``
     ``addItems``, set ``'tcaValidation' => false`` and redeclare the
@@ -28,11 +29,13 @@ See the `changelog <https://github.com/maikschneider/tca-api/blob/main/CHANGELOG
 *   Keep ``pages`` in a custom ``cacheConfigurations['tca_api']['groups']``,
     or backend edits no longer flush cached responses (see :ref:`caching`).
 *   Regenerate OpenAPI clients (``fields[]``, ``oneOf`` for groups over several
-    tables) and recheck clients of ``docs.jsonld`` (group relation ranges).
+    tables, ``enum`` for single-value static selects) and recheck clients of
+    ``docs.jsonld`` (relation ranges).
 *   Check clients for rich text with resolved ``t3://`` links and normalized
     markup (:ref:`column-processors`), ``fallbackType: free`` returning only
     records in that language or in all languages, pages excepted
-    (:ref:`languages`), the backend order of MM and inline relations, MM
+    (:ref:`languages`), group values read like core (table-prefixed and
+    unprefixed entries), the backend order of MM and inline relations, MM
     relations and filters applying ``MM_table_where``, to-one relations and
     groups over several tables referencing hidden or deleted records where
     ``embed`` renders references (instead of ``null`` or leaving them out),
