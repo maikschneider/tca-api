@@ -21,20 +21,22 @@ See the `changelog <https://github.com/maikschneider/tca-api/blob/main/CHANGELOG
 *   ``type: group`` columns with ``allowed: '*'`` need ``MM`` next to
     ``MM_oppositeUsage``: declared ones fail at boot, default-mode resources
     leave them out. Add ``MM`` or drop the column.
-*   Handle ``422 INVALID_VALUE`` for select values outside the TCA items. For
-    items added by ``TCEFORM`` ``addItems``, set ``'tcaValidation' => false``
-    and redeclare the validators you need (see :ref:`validation-select-values`).
+*   Handle ``422 INVALID_VALUE`` for select values outside the TCA items or
+    without a record in the ``foreign_table``. For items added by ``TCEFORM``
+    ``addItems``, set ``'tcaValidation' => false`` and redeclare the
+    validators you need (see :ref:`validation-select-values`).
 *   Keep ``pages`` in a custom ``cacheConfigurations['tca_api']['groups']``,
     or backend edits no longer flush cached responses (see :ref:`caching`).
 *   Regenerate OpenAPI clients (``fields[]``, ``oneOf`` for groups over several
-    tables).
+    tables) and recheck clients of ``docs.jsonld`` (group relation ranges).
 *   Check clients for rich text with resolved ``t3://`` links and normalized
     markup (:ref:`column-processors`), ``fallbackType: free`` returning only
     records in that language or in all languages, pages excepted
-    (:ref:`languages`), the backend order of MM and inline relations,
-    references instead of ``null`` to hidden or deleted records where
-    ``embed`` renders references, and ``400`` for invalid sort directions
-    (:ref:`sorting`).
+    (:ref:`languages`), the backend order of MM and inline relations, MM
+    relations and filters applying ``MM_table_where``, to-one relations and
+    groups over several tables referencing hidden or deleted records where
+    ``embed`` renders references (instead of ``null`` or leaving them out),
+    and ``400`` for invalid sort directions (:ref:`sorting`).
 
 ..  _upgrade-2-4:
 
