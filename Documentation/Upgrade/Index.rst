@@ -31,8 +31,10 @@ See the `changelog <https://github.com/maikschneider/tca-api/blob/main/CHANGELOG
 *   Check clients for rich text with resolved ``t3://`` links and normalized
     markup (:ref:`column-processors`), ``fallbackType: free`` returning only
     records in that language or in all languages, pages excepted
-    (:ref:`languages`), the backend order of MM and inline relations, and
-    ``400`` for invalid sort directions (:ref:`sorting`).
+    (:ref:`languages`), the backend order of MM and inline relations,
+    references instead of ``null`` to hidden or deleted records where
+    ``embed`` renders references, and ``400`` for invalid sort directions
+    (:ref:`sorting`).
 
 ..  _upgrade-2-4:
 

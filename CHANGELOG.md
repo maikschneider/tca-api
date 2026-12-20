@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-20
+
 ### Added
 
 - **`RichTextProcessor` resolves the typolinks in rich text.** It works like the core's `<f:transform.html>`: it parses the HTML with the core's HTML5 parser and builds every `t3://` link through the core `LinkFactory` as an absolute URL, so page, file and folder links follow the request language and page visibility like the frontend typolink. Attributes stored on the anchor, such as `target`, win over those the link builder derives. A link that doesn't resolve, e.g. to a deleted page, a page unavailable in the requested language, a missing file or a folder in a removed storage, is replaced by its content, as the frontend does; record links (`t3://record`) stay as stored, since their configuration lives in the frontend TypoScript the API doesn't load. Page links in rich text and in `type: link` columns now tag the cached response with `pages_<uid>` and `pageId_<uid>`, whether they resolve or not, so editing, moving or restoring the linked page or one of its translations refreshes it. `typo3/cms-frontend` and `masterminds/html5` are now explicit dependencies. Rich text columns use the processor by default; for the change of their output see below ([#381](https://github.com/maikschneider/tca-api/issues/381)).
