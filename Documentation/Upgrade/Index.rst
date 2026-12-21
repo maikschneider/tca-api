@@ -22,9 +22,10 @@ See the `changelog <https://github.com/maikschneider/tca-api/blob/main/CHANGELOG
     ``MM_oppositeUsage``: declared ones fail at boot, default-mode resources
     leave them out and ignore values written to them. Drop the column, or add
     ``MM`` and move values stored in the field to the MM table.
-*   Handle ``422 INVALID_VALUE`` for select values outside the TCA items or
-    without a record in the ``foreign_table``. For items added by ``TCEFORM``
-    ``addItems``, set ``'tcaValidation' => false`` and redeclare the
+*   Handle ``422 INVALID_VALUE`` for nonempty select values that match neither
+    a TCA item nor an existing record in the ``foreign_table`` (if configured).
+    ``0`` also stays valid for ``foreign_table`` selects. For items added by
+    ``TCEFORM`` ``addItems``, set ``'tcaValidation' => false`` and redeclare the
     validators you need (see :ref:`validation-select-values`).
 *   Keep ``pages`` in a custom ``cacheConfigurations['tca_api']['groups']``,
     or backend edits no longer flush cached responses (see :ref:`caching`).
