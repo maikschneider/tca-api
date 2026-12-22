@@ -6,6 +6,12 @@ on:
       - main
   # Every base branch, so stacked PRs are tested before they are retargeted to main.
   pull_request:
+  # TYPO3 publishes maintenance releases on Tuesdays (usually the second Tuesday
+  # of the month) between 08:00 and 14:00 CET, occasionally with ad-hoc fixes
+  # around 15:00 CET. 16:23 UTC runs after the release window in CET and CEST.
+  schedule:
+    - cron: '23 16 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -106,6 +112,7 @@ jobs:
 
   coverage:
     name: Coverage
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
 
     steps:
@@ -168,3 +175,57 @@ jobs:
           flags: functional
           disable_search: true
           fail_ci_if_error: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+  notify-failure:
+    name: Notify on failure
+    if: failure() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    needs:
+      - unit-tests
+      - functional-tests
+      - functional-tests-without-api-key
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Send Teams notification
+        env:
+          WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO: ${{ github.repository }}
+          UNIT: ${{ needs.unit-tests.result }}
+          FUNCTIONAL: ${{ needs.functional-tests.result }}
+          WITHOUT_API_KEY: ${{ needs.functional-tests-without-api-key.result }}
+        run: |
+          jq -n \
+            --arg repo "$REPO" \
+            --arg url "$RUN_URL" \
+            --arg unit "$UNIT" \
+            --arg functional "$FUNCTIONAL" \
+            --arg without_api_key "$WITHOUT_API_KEY" \
+            '{
+              type: "message",
+              summary: "Nightly tests failed in \($repo)",
+              attachments: [{
+                contentType: "application/vnd.microsoft.card.adaptive",
+                contentUrl: null,
+                content: {
+                  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                  type: "AdaptiveCard",
+                  version: "1.4",
+                  body: [
+                    { type: "TextBlock", text: $repo, weight: "bolder", size: "small", color: "accent" },
+                    { type: "TextBlock", text: "❌ Nightly tests failed", weight: "bolder", size: "medium", color: "attention", wrap: true },
+                    {
+                      type: "FactSet",
+                      facts: [
+                        { title: "Unit", value: $unit },
+                        { title: "Functional", value: $functional },
+                        { title: "Without api_key", value: $without_api_key }
+                      ]
+                    }
+                  ],
+                  actions: [
+                    { type: "Action.OpenUrl", title: "View run", url: $url }
+                  ]
+                }
+              }]
+            }' | curl -sSf -X POST -H "Content-Type: application/json" -d @- "$WEBHOOK_URL"
