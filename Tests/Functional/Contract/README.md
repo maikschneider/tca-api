@@ -7,8 +7,9 @@ for the check, so a property the API sends but the spec does not list fails
 as well.
 
 A mismatch fails the test, unless it is listed in the baseline of the installed
-TYPO3 major version, `openapi-contract-baseline.v13.txt` or
-`openapi-contract-baseline.v14.txt` (core TCA differs between them). The
+TYPO3 major version, `openapi-contract-baseline.v13.txt`,
+`openapi-contract-baseline.v14.txt` or `openapi-contract-baseline.v15.txt`
+(core TCA differs between them). The
 baselines hold the mismatches known when the check was introduced
 ([#259](https://github.com/maikschneider/tca-api/issues/259)). They may only
 shrink: a fix removes its lines, new code adds none.
