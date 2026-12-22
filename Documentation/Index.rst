@@ -65,6 +65,11 @@ validation, pagination, and access control.
         PSR-14 events, custom operation handlers, request attributes, and
         extensibility.
 
+    ..  card:: :ref:`Best Practices <best-practices>`
+
+        Recommendations for lean, secure resource configs: embeds, record
+        scoping, multi-site setups, generated types, and caching.
+
     ..  card:: :ref:`Known Problems <known-problems>`
 
         Current limitations and known issues.
@@ -85,5 +90,6 @@ validation, pagination, and access control.
     Configuration/Index
     ApiUsage/Index
     Developer/Index
+    BestPractices/Index
     KnownProblems/Index
     Upgrade/Index

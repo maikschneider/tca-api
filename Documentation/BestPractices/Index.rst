@@ -1,0 +1,331 @@
+..  _best-practices:
+
+==============
+Best Practices
+==============
+
+These recommendations apply to projects that serve a JavaScript frontend from
+TCA_API, possibly across several sites with different audiences, such as a
+public and an internal one. Most of them come down to one question per
+resource and column: which client actually requests and reads it?
+
+..  contents::
+    :local:
+    :depth: 1
+
+Start from the consumer, not from the table
+===========================================
+
+A resource tends to grow by copying TCA columns into ``columns`` "because they
+might be useful". Each unused column costs payload, adds OpenAPI types and can
+leak data.
+
+To find unused columns:
+
+#.  Collect every request the clients make (with a typed client such as
+    ``openapi-fetch``, search for ``api.GET('/_api/...`` and the like).
+#.  For each resource, list the fields the code reads from the response,
+    including JSON-LD/structured-data components, which are easy to forget.
+#.  Remove everything else. If a field becomes necessary later, regenerating
+    the spec and types makes the addition visible in review.
+
+Column ``groups`` narrow the output further: a field that only a detail view
+needs belongs in ``show``, not in ``list`` (see :ref:`columns`). Clients can
+also cut a response down per request with sparse fieldsets
+(``?fields[]=title&fields[]=uid``, see :ref:`api-usage`).
+
+Not every related table needs its own endpoint
+==============================================
+
+A resource that no client calls directly, and that is only referenced through
+``resourceName`` on an embedded column, usually exists only to pick the
+columns of an embed. ``embed.columns`` does that where the relation is used:
+
+..  code-block:: php
+
+    'contact' => [
+        'groups' => ['list', 'show'],
+        'embed' => ['columns' => ['name', 'telephone', 'email']],
+    ],
+
+The related table then needs no resource file, and there is no endpoint left
+to secure. The embedded records carry no ``@id`` (a blank node), which is fine
+as long as clients only read fields and never follow the IRI.
+
+Rule of thumb: register a resource when a client calls it, embed with
+``embed.columns`` when a client only sees it through a relation.
+
+If several relations embed the same table and the column list should not be
+repeated, or the embed needs processors or virtual properties, an embed-only
+resource with ``'operations' => []`` is the alternative. It has no endpoint and
+only defines how its records embed (see :ref:`embed-access`).
+
+An unregistered table embeds only with ``embed.columns``; without it, the
+relation renders a reference (the uid). After removing the last resource of a
+table, search the generated types for that table: clients that read fields
+from such an embed break without an error message.
+
+Keep ``embed.columns`` narrow. For ``sys_category``, the reverse side of the MM
+relation (``items``) can make the response grow with the whole data set.
+
+Filters do not protect single records
+=====================================
+
+A private filter with a default looks like a scope:
+
+..  code-block:: php
+
+    'filters' => [
+        'tx_extbase_type' => [ExactFilter::class, ['default' => 'contact_person', 'private' => true]],
+    ],
+
+It only narrows **collections**. ``show`` ignores it, so
+``/_api/contacts/{uid}`` returns any record of the table. On a show-only
+resource the filter does nothing at all.
+
+To limit a resource to some records, use what is enforced on every operation:
+
+*   :ref:`record-types` for tables with a TCA ``ctrl.type`` field
+    (``fe_users`` has ``tx_extbase_type`` once Extbase is installed):
+
+    ..  code-block:: php
+
+        'general' => [
+            'table' => 'fe_users',
+            'resourceName' => 'contacts',
+            'operations' => ['list', 'show'],
+            'recordTypes' => ['contact_person'],
+        ],
+
+    Offer ``list`` even if no client lists contacts directly. An embedded
+    record is what its resource serves publicly for the same operation, and
+    inside a collection that is its ``list`` representation. A show-only
+    resource therefore embeds in ``show`` responses but turns into references
+    in every list.
+
+*   ``readStoragePids`` / ``storagePid`` for records separated by page (see
+    :ref:`site-storage-pages`).
+*   A TYPO3 query restriction
+    (``$GLOBALS['TYPO3_CONF_VARS']['DB']['additionalQueryRestrictions']``,
+    implementing ``EnforceableQueryRestrictionInterface``) when the scope
+    depends on context such as the current site (see
+    :ref:`best-practices-variants`). It applies to every frontend query on
+    that table, Extbase and Fluid included.
+*   Or, often the best option, no endpoint at all (see above).
+
+All of these also apply to embeds: a related record outside the related
+resource's pages or record types renders as a reference. Records restricted to
+frontend user groups reach only their members, embedded or not.
+
+Before adding a private filter, check what the domain extension already
+enforces. Extensions often ship their own restrictions (e.g. "only published
+records in the frontend"), and a filter that repeats them is dead config that
+suggests protection it doesn't add.
+
+Set ``tca_api.allowedResources`` on every site
+==============================================
+
+An empty ``tca_api.allowedResources`` means **all** resources (see
+:ref:`site-settings`). In a multi-site installation it is easy to set it on
+the main site and forget the second one, which then serves internal resources
+with ``AccessRole::PUBLIC``.
+
+Setting it does not break embeds: a resource the site does not serve is still
+embedded with its columns, it just loses its item endpoint and is referenced
+by uid. So the list only needs what clients call directly.
+
+For resources shipped by an extension, ``general.enabledSetting`` is the
+cleaner switch (see :ref:`enabled-setting`): it names a boolean site setting,
+typically defined by the extension's site set, and the resource answers
+``404`` on every site where that setting isn't ``true``. Unlike with
+``allowedResources``, relations to a disabled resource render the uid.
+
+One catch: ``tca-api:openapi <site>`` describes only what that site serves.
+When one set of client types serves several sites, generate it from a site
+that serves every resource clients use. Restricting that site shrinks the
+types, and merging per-site specs is unreliable: schema names depend on which
+resources a spec contains (two resources with the same ``resourceType`` get
+disambiguated names only when both are present), and embeds differ per site
+(IRI on one, uid on the other). So restrict a site where it hides something
+that isn't public elsewhere, not just to tidy up.
+
+Make relation resolution explicit when a table has several resources
+====================================================================
+
+When an embedded column has no ``resourceName`` and several resources share
+the related table, TCA_API picks one: allowed before blocked, unscoped before
+record-type-scoped, and then the first registered, which follows package load
+order and **alphabetical file names**. Renaming ``Contacts.php`` can silently
+change which fields an embed returns.
+
+If a table has more than one resource, set ``resourceName`` on every relation
+to it, or use ``embed.columns`` (see :ref:`relations`). Better still, avoid
+several resources per table where possible (see
+:ref:`best-practices-variants`).
+
+..  _best-practices-variants:
+
+Internal and public variants: one resource, the server decides per site
+=======================================================================
+
+A common setup is a public resource and an internal one on the same table
+(e.g. events with and without internal fields). Then the client has to know
+which endpoint to call, often from a flag passed into a component, and
+visibility becomes a client decision. Instead, keep **one resource per table**
+and let the server cut down the response on the public site:
+
+*   **Rows** through a TYPO3 query restriction that reads the current site. It
+    is enforced for list, show and embeds alike, and ``totalItems`` and
+    pagination stay correct.
+*   **Columns** through a listener on ``AfterOperationEvent`` (see
+    :ref:`events`), which can rewrite the serialized data of list and show.
+    Strip the fields recursively by ``@type``, so nested embeds are covered
+    too. Embeds need a fixed ``resourceType`` for that.
+
+..  code-block:: php
+
+    #[AsEventListener]
+    final readonly class HideInternalFieldsListener
+    {
+        private const INTERNAL_FIELDS = ['Appointment' => ['organizer', 'equipment_bookings']];
+
+        public function __invoke(AfterOperationEvent $event): void
+        {
+            if (!$this->isPublicSite($event)) {
+                return;
+            }
+            $event->setData($this->strip($event->getData()));
+        }
+    }
+
+This works with the response cache: listeners don't run on cache hits, but
+the cached response already contains their changes, and the cache key contains
+the site identifier, so the public and the internal variant are cached
+separately.
+
+Rows cannot be filtered with TCA_API events: ``AfterOperationEvent`` runs after
+counting and paging, so removing items there breaks ``totalItems`` and leaves
+pages short. ``BeforeOperationEvent`` can only abort the whole request with a
+``403``.
+
+Stripping at runtime has its catches (see :ref:`best-practices-columns`).
+Where they matter, fall back to two resources that share a base.
+
+Fallback: share the base, configure the difference
+--------------------------------------------------
+
+Copying the file means every new filter or column has to be added twice. Since
+config files are plain PHP, the internal variant can extend the public one:
+
+..  code-block:: php
+    :caption: Configuration/TcaApi/InternalEvents.php
+
+    $public = require __DIR__ . '/PublicEvents.php';
+
+    return array_replace_recursive($public, [
+        'general' => ['resourceName' => 'internal-events'],
+        'columns' => [
+            'tx_myext_organizer' => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['name', 'telephone']]],
+        ],
+    ]);
+
+Private filters that only belong to the public variant have to be removed
+explicitly (``unset``), since ``array_replace_recursive`` only adds and
+replaces. Alternatively, put the shared part in a file outside
+``Configuration/TcaApi/`` (the loader reads every ``*.php`` at depth 0 of that
+folder as a resource).
+
+..  _best-practices-columns:
+
+Check the access role of every column, not only of the resource
+===============================================================
+
+``AccessRole::PUBLIC`` on a resource applies to all its columns (see
+:ref:`security`). Fields like internal notes, contact emails or mobile numbers
+are easy to overlook when they sit next to harmless ones. When a site is meant
+to be internal, protect the API itself (an access role, or
+``allowedResources`` plus server-level protection) rather than relying on the
+site URL not being known.
+
+Stripping columns per site at runtime (see :ref:`best-practices-variants`)
+leaves these gaps:
+
+*   **Filters still see stripped relations.** A filter on ``organizer.name``
+    keeps working on the public site, so a client can probe for values it
+    never receives. Don't register filters on internal relations, or reject
+    them on the public site.
+*   **The types promise more than the public site returns.** The spec
+    describes the resource config, not what a listener removes. Clients must
+    treat those fields as optional.
+*   **New columns are public by default.** A column added to the resource is
+    served on every site until it is also added to the listener's list of
+    internal fields. Review that list whenever the resource gains a column.
+
+Watch for N+1 on the client
+===========================
+
+When embedded records lack fields the client needs, clients tend to fetch
+every embedded record again by uid (``/parents/{uid}``, then
+``/children/{uid}`` for each child). Usually the fix belongs in the config:
+increase ``embed.depth``, point the column at a resource with the needed
+fields via ``resourceName``, or add the fields to ``embed.columns``. TCA_API
+preloads embeds with one query per related table, so this is cheaper than N
+extra HTTP requests.
+
+Keep the generated types in the review loop
+===========================================
+
+With ``typo3 tca-api:openapi <site> --output ...`` and a type generator (e.g.
+``openapi-typescript``), every config change shows up as a diff in the
+generated types. That makes removing a column a safe change: the type checker
+flags any remaining consumer.
+
+Output that TCA_API can't infer, such as keys added by a listener or a custom
+processor, can be described with a ``ModifyOpenApiDocumentEvent`` listener
+(see :ref:`events-modify-openapi-document`), so it ends up in the types too.
+
+Know what the response cache keys on
+====================================
+
+With ``cache.enabled``, ``list`` and ``show`` responses are cached per site,
+language, frontend user groups, storage pages, resolved filters, paging, order
+and sparse fieldset (see :ref:`caching`). Points to check:
+
+*   **Custom query parameters** that a handler or listener reads are not part
+    of the key. List them in ``cache.varyByParameters``, otherwise the first
+    response is served for every value.
+*   **Time windows:** an entry expires at the next ``starttime``/``endtime``
+    of the records it selects, but not of related records (see
+    :ref:`caching-scheduled-records`). For those, call
+    ``CacheTagCollector::limitLifetime()`` in a listener (see
+    :ref:`caching-limit-lifetime`).
+*   **Deploys:** the cache is in the group ``pages``, so
+    ``typo3 cache:flush`` empties it.
+*   **Per-site opt-out:** ``cache.enabledSetting`` switches the cache off on
+    sites that need changes to show up immediately (see
+    :ref:`cache-enabled-setting`).
+
+Checklist
+=========
+
+*   Every resource is called directly by some client, otherwise it is replaced
+    by ``embed.columns`` or an embed-only resource.
+*   Every column is read by some client, and detail-only fields are in
+    ``show`` only.
+*   No embed of an unregistered table without ``embed.columns`` (it renders
+    uids).
+*   Resources whose records are embedded in lists offer ``list``.
+*   Record scoping uses ``recordTypes``, storage pids or query restrictions,
+    not private filters.
+*   No private filter repeats a restriction the domain extension already
+    enforces.
+*   ``tca_api.allowedResources`` is set on every site.
+*   Relations to tables with several resources set ``resourceName``.
+*   Per-site visibility is enforced on the server (restriction for rows,
+    ``AfterOperationEvent`` for columns), not chosen by the client.
+*   No filter targets a relation that is stripped on the public site.
+*   Every new column on a stripped resource was checked against the strip
+    list.
+*   Custom query parameters are listed in ``cache.varyByParameters``.
+*   Clients do not refetch embedded records one by one.
+*   OpenAPI spec and types are regenerated and diffed on every config change.
