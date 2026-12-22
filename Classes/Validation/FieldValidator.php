@@ -24,8 +24,8 @@ final class FieldValidator
      */
     public function __construct(
         #[AutowireIterator('tca_api.validator')]
-        private readonly iterable $customValidators = [],
-        private readonly ConnectionPool $connectionPool = new ConnectionPool(),
+        private readonly iterable $customValidators,
+        private readonly ConnectionPool $connectionPool,
     ) {
     }
 
