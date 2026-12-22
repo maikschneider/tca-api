@@ -29,6 +29,11 @@ To find unused columns:
 #.  Remove everything else. If a field becomes necessary later, regenerating
     the spec and types makes the addition visible in review.
 
+Keep ``groups`` on the columns that remain. A resource without any column
+``groups`` runs in default mode and exposes every non-system TCA column (see
+:ref:`columns`), so removing the last grouped column widens the output instead
+of narrowing it.
+
 Column ``groups`` narrow the output further: a field that only a detail view
 needs belongs in ``show``, not in ``list`` (see :ref:`columns`). Clients can
 also cut a response down per request with sparse fieldsets
@@ -59,6 +64,11 @@ If several relations embed the same table and the column list should not be
 repeated, or the embed needs processors or virtual properties, an embed-only
 resource with ``'operations' => []`` is the alternative. It has no endpoint and
 only defines how its records embed (see :ref:`embed-access`).
+
+``embed.columns`` on an unregistered table embeds every related record, with
+no page or record-type check. If the removed resource was scoped by
+``recordTypes`` or storage pages, keep an embed-only resource with the same
+scope instead, or enforce it with a query restriction.
 
 An unregistered table embeds only with ``embed.columns``; without it, the
 relation renders a reference (the uid). After removing the last resource of a
@@ -137,8 +147,10 @@ by uid. So the list only needs what clients call directly.
 For resources shipped by an extension, ``general.enabledSetting`` is the
 cleaner switch (see :ref:`enabled-setting`): it names a boolean site setting,
 typically defined by the extension's site set, and the resource answers
-``404`` on every site where that setting isn't ``true``. Unlike with
-``allowedResources``, relations to a disabled resource render the uid.
+``404`` on every site where that setting isn't ``true``. Like
+``allowedResources``, it removes the endpoint, not the data: relations still
+embed the disabled resource's records. To keep its fields out of a site's
+responses, use a read role or a server-side record restriction.
 
 One catch: ``tca-api:openapi <site>`` describes only what that site serves.
 When one set of client types serves several sites, generate it from a site
@@ -159,9 +171,11 @@ order and **alphabetical file names**. Renaming ``Contacts.php`` can silently
 change which fields an embed returns.
 
 If a table has more than one resource, set ``resourceName`` on every relation
-to it, or use ``embed.columns`` (see :ref:`relations`). Better still, avoid
-several resources per table where possible (see
-:ref:`best-practices-variants`).
+to it (see :ref:`relations`). ``embed.columns`` only narrows the fields of the
+picked resource, it does not choose a different one. Groups over several
+tables ignore ``resourceName`` and always pick automatically, so a table they
+point to should have a single resource. In general, avoid several resources
+per table where possible (see :ref:`best-practices-variants`).
 
 ..  _best-practices-variants:
 
@@ -220,18 +234,21 @@ config files are plain PHP, the internal variant can extend the public one:
 ..  code-block:: php
     :caption: Configuration/TcaApi/InternalEvents.php
 
-    $public = require __DIR__ . '/PublicEvents.php';
+    $config = require __DIR__ . '/PublicEvents.php';
 
-    return array_replace_recursive($public, [
-        'general' => ['resourceName' => 'internal-events'],
-        'columns' => [
-            'tx_myext_organizer' => ['groups' => ['list', 'show'], 'embed' => ['columns' => ['name', 'telephone']]],
-        ],
-    ]);
+    $config['general']['resourceName'] = 'internal-events';
+    $config['columns']['tx_myext_organizer'] = [
+        'groups' => ['list', 'show'],
+        'embed' => ['columns' => ['name', 'telephone']],
+    ];
 
+    return $config;
+
+Assign each changed key as a whole rather than merging with
+``array_replace_recursive``: it merges lists by index, so overriding
+``['list', 'show', 'update']`` with ``['list', 'show']`` keeps ``update``.
 Private filters that only belong to the public variant have to be removed
-explicitly (``unset``), since ``array_replace_recursive`` only adds and
-replaces. Alternatively, put the shared part in a file outside
+explicitly (``unset``). Alternatively, put the shared part in a file outside
 ``Configuration/TcaApi/`` (the loader reads every ``*.php`` at depth 0 of that
 folder as a resource).
 
