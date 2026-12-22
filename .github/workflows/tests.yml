@@ -145,12 +145,13 @@ jobs:
       - name: Install npm dependencies
         run: ddev exec npm install
 
-      - name: Init TYPO3
-        id: init
-        run: ddev init-typo3
-
       - name: Run unit tests
         run: ddev exec vendor/bin/phpunit --testsuite Unit
+
+      - name: Init TYPO3
+        id: init
+        if: ${{ !cancelled() }}
+        run: ddev init-typo3
 
       - name: Run functional tests
         if: ${{ !cancelled() && steps.init.outcome == 'success' }}
