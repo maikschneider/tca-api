@@ -7,7 +7,7 @@ namespace MaikSchneider\TcaApi\Validation;
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
 use MaikSchneider\TcaApi\DataAccess\RelationInputResolver;
 use MaikSchneider\TcaApi\Loader\TcaValidatorDeriver;
-use Symfony\Component\DependencyInjection\Attribute\TaggedIterator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
@@ -23,7 +23,7 @@ final class FieldValidator
      * @param iterable<ValidatorInterface> $customValidators Auto-discovered via the 'tca_api.validator' tag.
      */
     public function __construct(
-        #[TaggedIterator('tca_api.validator')]
+        #[AutowireIterator('tca_api.validator')]
         private readonly iterable $customValidators = [],
         private readonly ConnectionPool $connectionPool = new ConnectionPool(),
     ) {

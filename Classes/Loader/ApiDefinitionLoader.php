@@ -12,7 +12,7 @@ use MaikSchneider\TcaApi\Registry\ApiRegistry;
 use MaikSchneider\TcaApi\Tca\GroupAllowedResolver;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\DependencyInjection\Attribute\TaggedIterator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\Finder\Finder;
 use TYPO3\CMS\Core\Cache\Frontend\PhpFrontend;
 use TYPO3\CMS\Core\Core\Event\BootCompletedEvent;
@@ -31,7 +31,7 @@ final readonly class ApiDefinitionLoader
         private PhpFrontend $cache,
         private ApiRegistry $apiRegistry,
         private TcaValidatorDeriver $tcaValidatorDeriver,
-        #[TaggedIterator('tca_api.filter')]
+        #[AutowireIterator('tca_api.filter')]
         private readonly iterable $filterHandlers = [],
     ) {
     }
