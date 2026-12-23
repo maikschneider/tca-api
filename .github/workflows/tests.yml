@@ -183,6 +183,7 @@ jobs:
       - unit-tests
       - functional-tests
       - functional-tests-without-api-key
+      - coverage
     runs-on: ubuntu-latest
 
     steps:
@@ -194,6 +195,7 @@ jobs:
           UNIT: ${{ needs.unit-tests.result }}
           FUNCTIONAL: ${{ needs.functional-tests.result }}
           WITHOUT_API_KEY: ${{ needs.functional-tests-without-api-key.result }}
+          COVERAGE: ${{ needs.coverage.result }}
         run: |
           jq -n \
             --arg repo "$REPO" \
@@ -201,6 +203,7 @@ jobs:
             --arg unit "$UNIT" \
             --arg functional "$FUNCTIONAL" \
             --arg without_api_key "$WITHOUT_API_KEY" \
+            --arg coverage "$COVERAGE" \
             '{
               type: "message",
               summary: "Nightly tests failed in \($repo)",
@@ -219,7 +222,8 @@ jobs:
                       facts: [
                         { title: "Unit", value: $unit },
                         { title: "Functional", value: $functional },
-                        { title: "Without api_key", value: $without_api_key }
+                        { title: "Without api_key", value: $without_api_key },
+                        { title: "Coverage", value: $coverage }
                       ]
                     }
                   ],
