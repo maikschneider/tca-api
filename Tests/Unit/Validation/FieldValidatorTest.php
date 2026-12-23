@@ -9,9 +9,11 @@ use MaikSchneider\TcaApi\Tests\Unit\Validation\Fixtures\RecordingValidator;
 use MaikSchneider\TcaApi\Utility\TcaColumnDiscovery;
 use MaikSchneider\TcaApi\Validation\FieldValidator;
 use MaikSchneider\TcaApi\Validation\ValidationContext;
+use MaikSchneider\TcaApi\Validation\ValidatorInterface;
 use MaikSchneider\TcaApi\Validation\Violation;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 
 final class FieldValidatorTest extends TestCase
 {
@@ -19,7 +21,7 @@ final class FieldValidatorTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->validator = new FieldValidator();
+        $this->validator = $this->createValidator([]);
         $GLOBALS['TCA'] = [];
         $this->resetTcaColumnDiscoveryCache();
     }
@@ -38,6 +40,14 @@ final class FieldValidatorTest extends TestCase
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    /**
+     * @param list<ValidatorInterface> $customValidators
+     */
+    private function createValidator(array $customValidators): FieldValidator
+    {
+        return new FieldValidator($customValidators, self::createStub(ConnectionPool::class));
+    }
 
     private static function explicitDef(array $columns = [], array $security = []): ApiDefinition
     {
@@ -627,7 +637,7 @@ final class FieldValidatorTest extends TestCase
     public function customValidatorReceivesFullContext(): void
     {
         $recorder = new RecordingValidator();
-        $validator = new FieldValidator([$recorder]);
+        $validator = $this->createValidator([$recorder]);
 
         $def = self::explicitDef([
             'iban' => [
@@ -653,7 +663,7 @@ final class FieldValidatorTest extends TestCase
     {
         $recorder = new RecordingValidator();
         $recorder->toReturn = [new Violation('Invalid IBAN.', 'IBAN')];
-        $validator = new FieldValidator([$recorder]);
+        $validator = $this->createValidator([$recorder]);
 
         $def = self::explicitDef([
             'iban' => [
@@ -678,7 +688,7 @@ final class FieldValidatorTest extends TestCase
             new Violation('First problem.', 'A'),
             new Violation('Cross-field problem.', 'B', propertyPath: 'holder'),
         ];
-        $validator = new FieldValidator([$recorder]);
+        $validator = $this->createValidator([$recorder]);
 
         $def = self::explicitDef([
             'iban' => [
@@ -700,7 +710,7 @@ final class FieldValidatorTest extends TestCase
     {
         $recorder = new RecordingValidator();
         $recorder->toReturn = [new Violation('Invalid IBAN.', 'IBAN')];
-        $validator = new FieldValidator([$recorder]);
+        $validator = $this->createValidator([$recorder]);
 
         $def = self::explicitDef([
             'iban' => [
@@ -724,7 +734,7 @@ final class FieldValidatorTest extends TestCase
     {
         // RecordingValidator passes boot validation but is not provided to the
         // FieldValidator instance, so resolution must fail loudly, not skip.
-        $validator = new FieldValidator([]);
+        $validator = $this->createValidator([]);
 
         $def = self::explicitDef([
             'iban' => [

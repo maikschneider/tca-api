@@ -8,7 +8,11 @@
 	},
 	"extra": {
 		"typo3/cms": {
-			"extension-key": "test_polymorphic_group"
+			"Package": {
+				"providesPackages": {}
+			},
+			"extension-key": "test_polymorphic_group",
+			"version": "1.0.0"
 		}
 	}
 }

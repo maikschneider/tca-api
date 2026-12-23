@@ -25,6 +25,14 @@ services:
   MaikSchneider\TcaApi\Serializer\Processing\PlaceholderResolver:
     public: true
 
+  tca_api.html5_parser:
+    class: Masterminds\HTML5
+    arguments: [{ disable_html_ns: true }]
+
+  MaikSchneider\TcaApi\Serializer\Processing\RichTextProcessor:
+    arguments:
+      $htmlParser: '@tca_api.html5_parser'
+
   # ── Cache services ─────────────────────────────────────────────────
   cache.tca_api:
     class: TYPO3\CMS\Core\Cache\Frontend\FrontendInterface

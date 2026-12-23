@@ -13,7 +13,11 @@
 	},
 	"extra": {
 		"typo3/cms": {
-			"extension-key": "test_cache_lifetime"
+			"Package": {
+				"providesPackages": {}
+			},
+			"extension-key": "test_cache_lifetime",
+			"version": "1.0.0"
 		}
 	}
 }

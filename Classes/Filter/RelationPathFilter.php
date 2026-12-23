@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MaikSchneider\TcaApi\Filter;
 
-use Symfony\Component\DependencyInjection\Attribute\TaggedIterator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
 
 /**
@@ -31,7 +31,7 @@ final class RelationPathFilter implements FilterInterface, FilterPreResolvableIn
      */
     public function __construct(
         private readonly RelationSubqueryBuilder $subqueryBuilder,
-        #[TaggedIterator('tca_api.filter')]
+        #[AutowireIterator('tca_api.filter')]
         private readonly iterable $filters = [],
     ) {
     }
