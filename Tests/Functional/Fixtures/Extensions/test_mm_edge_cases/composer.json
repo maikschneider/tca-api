@@ -8,7 +8,11 @@
 	},
 	"extra": {
 		"typo3/cms": {
-			"extension-key": "test_mm_edge_cases"
+			"Package": {
+				"providesPackages": {}
+			},
+			"extension-key": "test_mm_edge_cases",
+			"version": "1.0.0"
 		}
 	}
 }

@@ -8,7 +8,11 @@
 	},
 	"extra": {
 		"typo3/cms": {
-			"extension-key": "test_multi_table_mm"
+			"Package": {
+				"providesPackages": {}
+			},
+			"extension-key": "test_multi_table_mm",
+			"version": "1.0.0"
 		}
 	}
 }

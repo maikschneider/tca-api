@@ -17,6 +17,9 @@ Requirements
    * - TYPO3
      - ^13.4 || ^14.3
 
+TYPO3 ``main`` (the next major version) runs in CI as an experimental job that
+doesn't block merges. It is tested early, not supported yet.
+
 Composer installation
 =====================
 

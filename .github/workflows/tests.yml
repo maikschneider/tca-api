@@ -110,6 +110,59 @@ jobs:
       - name: Run functional tests
         run: ddev exec vendor/bin/phpunit --testsuite Functional
 
+  # Reports breakage on the next TYPO3 major early without blocking merges. The
+  # composer.json constraint stays on released cores; this job widens it inline
+  # and drops dev dependencies that only serve SCA or the demo.
+  typo3-dev-main:
+    name: TYPO3 dev-main (experimental)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup DDEV
+        uses: ddev/github-action-setup-ddev@v1
+        with:
+          autostart: false
+
+      - name: Configure and start DDEV
+        run: |
+          ddev config --project-type=typo3 --php-version=8.5
+          ddev start
+
+      - name: Install Composer dependencies with TYPO3 dev-main
+        run: |
+          ddev composer config github-oauth.github.com ${{ secrets.GITHUB_TOKEN }}
+          ddev composer config minimum-stability dev
+          ddev composer config prefer-stable true
+          ddev composer remove --dev --no-update \
+            bk2k/bootstrap-package georgringer/news maikschneider/api-key typo3/cms-setup \
+            armin/editorconfig-cli ergebnis/composer-normalize friendsofphp/php-cs-fixer \
+            helmich/typo3-typoscript-lint move-elevator/composer-translation-validator \
+            phpstan/extension-installer saschaegerer/phpstan-typo3 symfony/translation
+          ddev composer require --no-update typo3/cms-core:dev-main typo3/cms-frontend:dev-main
+          ddev composer require --dev --no-update \
+            typo3/cms-filelist:dev-main typo3/cms-install:dev-main typo3/cms-lowlevel:dev-main \
+            typo3/cms-webhooks:dev-main typo3/cms-workspaces:dev-main typo3/testing-framework:dev-main
+          ddev composer update
+          ddev exec composer show 'typo3/*'
+
+      - name: Install npm dependencies
+        run: ddev exec npm install
+
+      - name: Run unit tests
+        run: ddev exec vendor/bin/phpunit --testsuite Unit
+
+      - name: Init TYPO3
+        id: init
+        if: ${{ !cancelled() }}
+        run: ddev init-typo3
+
+      - name: Run functional tests
+        if: ${{ !cancelled() && steps.init.outcome == 'success' }}
+        run: ddev exec CI=true vendor/bin/phpunit --testsuite Functional
+
   coverage:
     name: Coverage
     if: github.event_name != 'schedule'

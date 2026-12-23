@@ -13,7 +13,11 @@
 	},
 	"extra": {
 		"typo3/cms": {
-			"extension-key": "test_failing_page_record"
+			"Package": {
+				"providesPackages": {}
+			},
+			"extension-key": "test_failing_page_record",
+			"version": "1.0.0"
 		}
 	}
 }

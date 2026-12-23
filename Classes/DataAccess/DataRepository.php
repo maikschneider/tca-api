@@ -12,7 +12,7 @@ use Doctrine\DBAL\Types\SmallIntType;
 use MaikSchneider\TcaApi\Configuration\ApiDefinition;
 use MaikSchneider\TcaApi\Configuration\StoragePidResolver;
 use MaikSchneider\TcaApi\Filter\FilterInterface;
-use Symfony\Component\DependencyInjection\Attribute\TaggedIterator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Expression\CompositeExpression;
@@ -34,7 +34,7 @@ final class DataRepository
      */
     public function __construct(
         private readonly ConnectionPool $connectionPool,
-        #[TaggedIterator('tca_api.filter')]
+        #[AutowireIterator('tca_api.filter')]
         private readonly iterable $filterHandlers,
         private readonly PreviewOverlay $previewOverlay,
     ) {
