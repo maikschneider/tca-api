@@ -116,10 +116,45 @@ Response headers
    * - Header
      - Value
    * - ``X-TCA-API-Cache``
-     - ``HIT`` or ``MISS`` (``200`` responses only)
+     - ``HIT`` or ``MISS`` (``200`` and ``304`` responses only)
+   * - ``ETag``
+     - Changes with the response body, see :ref:`caching-conditional-requests`
    * - ``X-Cache-Tags``
      - Space-separated list of tags for the records in this response,
        e.g. ``tx_myext_domain_model_article_1 tx_myext_domain_model_article_2``
+
+..  _caching-conditional-requests:
+
+Conditional requests
+====================
+
+Responses of a cached resource carry an ``ETag``. A client that sends it back
+as ``If-None-Match`` gets ``304 Not Modified`` without a body as long as the
+response is unchanged, so it doesn't download it again:
+
+..  code-block:: bash
+
+    curl -i https://example.org/_api/articles
+    # 200, ETag: W/"3c1232606ef4bc35a8c375a516dea32c"
+
+    curl -i -H 'If-None-Match: W/"3c1232606ef4bc35a8c375a516dea32c"' \
+        https://example.org/_api/articles
+    # 304, no body
+
+Access is checked before, as for every request. Responses of resources
+without ``cache``, previews and errors have no ``ETag``.
+
+Apache with the :file:`.htaccess` of TYPO3
+------------------------------------------
+
+The :file:`.htaccess` TYPO3 creates removes the ``ETag`` of every response.
+Keep it for the API by replacing its line ``Header unset ETag`` with:
+
+..  code-block:: apache
+
+    Header unset ETag "expr=-z resp('X-TCA-API-Cache')"
+
+``FileETag None`` below that line can stay: it only concerns static files.
 
 ..  _caching-scheduled-records:
 

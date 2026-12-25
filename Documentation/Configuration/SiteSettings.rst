@@ -111,7 +111,8 @@ CORS
 
     Comma-separated request headers added to
     ``Access-Control-Allow-Headers``, for example ``X-API-Key``.
-    ``Content-Type``, ``Authorization`` and ``X-Locale`` are always allowed.
+    ``Content-Type``, ``Authorization``, ``If-None-Match`` and ``X-Locale``
+    are always allowed.
 
 ..  confval:: tca_api.corsAllowCredentials
     :type: bool

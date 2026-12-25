@@ -34,7 +34,7 @@ final readonly class OpenApiOperationBuilder
                 '400' => $this->errorResponse('Bad request'),
                 '403' => $this->errorResponse('Forbidden'),
                 '500' => $this->errorResponse('Internal server error'),
-            ],
+            ] + $this->notModifiedResponse($config),
         ];
     }
 
@@ -61,8 +61,18 @@ final readonly class OpenApiOperationBuilder
                 '403' => $this->errorResponse('Forbidden'),
                 '404' => $this->errorResponse('Not found'),
                 '500' => $this->errorResponse('Internal server error'),
-            ],
+            ] + $this->notModifiedResponse($config),
         ];
+    }
+
+    /**
+     * @return array<int, array{description: string}>
+     */
+    private function notModifiedResponse(ApiDefinition $config): array
+    {
+        return $config->cache->enabled
+            ? [304 => ['description' => 'Not modified: If-None-Match lists the ETag of the current response']]
+            : [];
     }
 
     /**

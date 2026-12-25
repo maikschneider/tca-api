@@ -125,7 +125,7 @@ final class TcaApiMiddleware implements MiddlewareInterface
             ->withHeader('Access-Control-Allow-Origin', $origin)
             ->withHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
             ->withHeader('Access-Control-Allow-Headers', $this->corsAllowHeaders($settings))
-            ->withHeader('Access-Control-Expose-Headers', 'Link, WWW-Authenticate, X-TCA-API-Cache, X-Cache-Tags, X-Cache-Tag-Count')
+            ->withHeader('Access-Control-Expose-Headers', 'ETag, Link, WWW-Authenticate, X-TCA-API-Cache, X-Cache-Tags, X-Cache-Tag-Count')
             ->withHeader('Vary', 'Origin');
 
         if ($corsAllowCredentials) {
@@ -144,7 +144,7 @@ final class TcaApiMiddleware implements MiddlewareInterface
     {
         $headers = [];
         $configured = GeneralUtility::trimExplode(',', (string)$settings->get('tca_api.corsAllowHeaders', ''), true);
-        foreach (['Content-Type', 'Authorization', 'X-Locale', RequestDispatcher::PREVIEW_HEADER, ...$this->authenticatorChain->getRequestHeaders(), ...$configured] as $header) {
+        foreach (['Content-Type', 'Authorization', 'If-None-Match', 'X-Locale', RequestDispatcher::PREVIEW_HEADER, ...$this->authenticatorChain->getRequestHeaders(), ...$configured] as $header) {
             $headers[strtolower($header)] ??= $header;
         }
 
