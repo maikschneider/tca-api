@@ -116,7 +116,7 @@ Response headers
    * - Header
      - Value
    * - ``X-TCA-API-Cache``
-     - ``HIT`` or ``MISS`` (``200`` responses only)
+     - ``HIT`` or ``MISS`` (``200`` and ``304`` responses only)
    * - ``ETag``
      - Changes with the response body, see :ref:`caching-conditional-requests`
    * - ``X-Cache-Tags``
