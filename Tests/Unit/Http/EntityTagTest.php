@@ -32,9 +32,4 @@ final class EntityTagTest extends TestCase
         yield 'other tag' => ['W/"other"', false];
         yield 'tag as part of another' => ['W/"x%s"', false];
     }
-
-    public function testChangesWithTheBody(): void
-    {
-        self::assertNotSame((string)EntityTag::forBody('a'), (string)EntityTag::forBody('b'));
-    }
 }

@@ -313,7 +313,6 @@ final class RequestDispatcher
         return $response
             ->withStatus(304)
             ->withoutHeader('Content-Type')
-            ->withoutHeader('Content-Length')
             ->withBody($this->responseFactory->createResponse()->getBody());
     }
 

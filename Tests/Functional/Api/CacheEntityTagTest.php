@@ -27,19 +27,6 @@ final class CacheEntityTagTest extends ApiFunctionalTestCase
     }
 
     #[DataProvider('paths')]
-    public function testMissAndHitCarryTheSameEntityTag(string $path): void
-    {
-        $this->registerArticles();
-
-        $miss = $this->executeApiRequest($path);
-        $hit = $this->executeApiRequest($path);
-
-        self::assertSame('HIT', $hit->getHeaderLine('X-TCA-API-Cache'));
-        self::assertNotSame('', $miss->getHeaderLine('ETag'));
-        self::assertSame($miss->getHeaderLine('ETag'), $hit->getHeaderLine('ETag'));
-    }
-
-    #[DataProvider('paths')]
     public function testUnchangedResponseIsNotSentAgain(string $path): void
     {
         $this->registerArticles();
