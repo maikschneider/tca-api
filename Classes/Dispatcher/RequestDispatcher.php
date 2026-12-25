@@ -12,6 +12,7 @@ use MaikSchneider\TcaApi\Enum\AccessRole;
 use MaikSchneider\TcaApi\Event\BeforeOperationEvent;
 use MaikSchneider\TcaApi\Exception\StoragePidResolutionException;
 use MaikSchneider\TcaApi\Filter\FilterValueException;
+use MaikSchneider\TcaApi\Http\EntityTag;
 use MaikSchneider\TcaApi\OpenApi\HydraApiDocumentationBuilder;
 use MaikSchneider\TcaApi\OpenApi\HydraEntrypointBuilder;
 use MaikSchneider\TcaApi\OpenApi\OpenApiBuilder;
@@ -238,7 +239,7 @@ final class RequestDispatcher
                     ->withHeader('Content-Type', 'application/ld+json')
                     ->withHeader('X-TCA-API-Cache', 'HIT');
                 $response->getBody()->write((string)$cached);
-                return $response;
+                return $this->answerConditionally($request, $response, (string)$cached);
             }
         }
 
@@ -294,9 +295,26 @@ final class RequestDispatcher
                     $response = $response->withHeader('X-Cache-Tags', $joined);
                 }
             }
+
+            return $this->answerConditionally($request, $response, $body);
         }
 
         return $response;
+    }
+
+    private function answerConditionally(ServerRequestInterface $request, ResponseInterface $response, string $body): ResponseInterface
+    {
+        $entityTag = EntityTag::forBody($body);
+        $response = $response->withHeader('ETag', (string)$entityTag);
+        if (!$entityTag->isListedIn($request->getHeaderLine('If-None-Match'))) {
+            return $response;
+        }
+
+        return $response
+            ->withStatus(304)
+            ->withoutHeader('Content-Type')
+            ->withoutHeader('Content-Length')
+            ->withBody($this->responseFactory->createResponse()->getBody());
     }
 
     private function isPreviewRequested(ServerRequestInterface $request): bool
