@@ -156,6 +156,32 @@ Keep it for the API by replacing its line ``Header unset ETag`` with:
 
 ``FileETag None`` below that line can stay: it only concerns static files.
 
+Apache with compression and a shared cache
+------------------------------------------
+
+Apache appends ``-gzip`` or ``-br`` to the ``ETag`` of a compressed ``200``,
+but usually not to that of the ``304``. The API recognizes both, so clients
+need no change. A CDN or reverse proxy may not match the ``304`` to its stored
+response, though. To send the same ``ETag`` on both, turn the suffix off in the
+server or virtual host configuration. The directives are not allowed in
+:file:`.htaccess`, and ``DeflateAlterETag`` needs Apache 2.4.58 or later:
+
+..  code-block:: apache
+
+    <IfModule mod_deflate.c>
+        DeflateAlterETag NoChange
+    </IfModule>
+    <IfModule mod_brotli.c>
+        BrotliAlterETag NoChange
+    </IfModule>
+
+Apache also leaves ``Accept-Encoding`` out of the ``Vary`` header of the
+``304``. Add it in :file:`.htaccess`, below the ``Header unset ETag`` line:
+
+..  code-block:: apache
+
+    Header merge Vary Accept-Encoding "expr=-n resp('X-TCA-API-Cache')"
+
 ..  _caching-scheduled-records:
 
 Scheduled records
