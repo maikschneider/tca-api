@@ -99,7 +99,8 @@ It only narrows **collections**. ``show`` ignores it, so
 ``/_api/contacts/{uid}`` returns any record of the table. On a show-only
 resource the filter does nothing at all.
 
-To limit a resource to some records, use what is enforced on every operation:
+To limit which records a resource serves, use one of these. They hold for
+``show`` as well as for collections:
 
 *   :ref:`record-types` for tables with a TCA ``ctrl.type`` field
     (``fe_users`` has ``tx_extbase_type`` once Extbase is installed):
@@ -131,7 +132,8 @@ To limit a resource to some records, use what is enforced on every operation:
     :ref:`best-practices-variants`). With ``isEnforced()`` returning
     ``true``, it applies to every ``SELECT`` and ``COUNT`` built with TYPO3's
     ``QueryBuilder``, Extbase included, but not to ``UPDATE``, ``DELETE`` or
-    raw SQL.
+    raw SQL. It scopes reads only: code that writes has to check separately
+    that the record belongs to the current site.
 *   Or, often the best option, no endpoint at all (see above).
 
 All of these also apply to embeds: a related record outside the related
