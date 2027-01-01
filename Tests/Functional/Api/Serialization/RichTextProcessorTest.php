@@ -142,7 +142,11 @@ final class RichTextProcessorTest extends ApiFunctionalTestCase
         $this->insertArticle(['teaser' => $html]);
         $this->registerArticleResource();
 
-        self::assertSame('<p><a id="top">anchor</a> <a href>empty</a> gone</p>', $this->fetchArticle()['teaser']);
+        $equivalentSpellings = [
+            '<p><a id="top">anchor</a> <a href>empty</a> gone</p>',
+            '<p><a id="top">anchor</a> <a href="">empty</a> gone</p>',
+        ];
+        self::assertContains($this->fetchArticle()['teaser'], $equivalentSpellings);
     }
 
     public function testSingleQuotedHrefAfterQuotedAngleBracketResolves(): void
