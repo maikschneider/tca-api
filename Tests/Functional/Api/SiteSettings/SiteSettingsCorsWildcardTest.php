@@ -53,7 +53,7 @@ final class SiteSettingsCorsWildcardTest extends ApiFunctionalTestCase
     {
         $response = $this->executeApiRequest('/_api/articles');
 
-        self::assertSame('Content-Type, Authorization, X-Locale, X-TCA-API-Preview', $response->getHeaderLine('Access-Control-Allow-Headers'));
+        self::assertSame('Content-Type, Authorization, If-None-Match, X-Locale, X-TCA-API-Preview', $response->getHeaderLine('Access-Control-Allow-Headers'));
     }
 
     public function testWildcardFallsBackWhenNoOriginHeader(): void

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Conditional requests for cached resources.** `list` and `show` responses of a resource with `cache` carry an `ETag`, and a request sending it as `If-None-Match` gets `304 Not Modified` without a body while the response is unchanged. The tag is recognized with the suffix Apache adds when it compresses. OpenAPI documents the `304` on these operations, so clients generated from the spec change; CORS exposes `ETag` and allows `If-None-Match`. The `.htaccess` TYPO3 creates removes every `ETag`; the caching documentation has the line that keeps it for the API ([#47](https://github.com/maikschneider/tca-api/issues/47)).
+
 ### Changed
 
 - **TYPO3 `main` is tested early.** CI runs the unit and functional tests against TYPO3 `main` (15.0.0-dev) in a job that reports breakage without blocking merges; the extension still requires TYPO3 13.4 or 14.3. Known gaps are tracked under the [`typo3-v15`](https://github.com/maikschneider/tca-api/labels/typo3-v15) label. Tagged services are injected with `#[AutowireIterator]` instead of `#[TaggedIterator]`, which Symfony 8 removes, and `RichTextProcessor` gets its own HTML5 parser instead of the core service TYPO3 15 drops ([#402](https://github.com/maikschneider/tca-api/issues/402)).
