@@ -26,8 +26,10 @@ To find unused columns:
     ``openapi-fetch``, search for ``api.GET('/_api/...`` and the like).
 #.  For each resource, list the fields the code reads from the response,
     including JSON-LD/structured-data components, which are easy to forget.
-#.  Remove everything else. If a field becomes necessary later, regenerating
-    the spec and types makes the addition visible in review.
+#.  List the fields clients send in ``create`` and ``update`` requests. A
+    field that is only written never shows up in a response.
+#.  Remove what is in neither list. If a field becomes necessary later,
+    regenerating the spec and types makes the addition visible in review.
 
 Keep ``groups`` on the columns that remain. A resource without any column
 ``groups`` runs in default mode and exposes every non-system TCA column (see
@@ -103,15 +105,18 @@ To limit a resource to some records, use what is enforced on every operation:
         'general' => [
             'table' => 'fe_users',
             'resourceName' => 'contacts',
-            'operations' => ['list', 'show'],
+            'operations' => ['show'],
             'recordTypes' => ['contact_person'],
         ],
 
-    Offer ``list`` even if no client lists contacts directly. An embedded
-    record is what its resource serves publicly for the same operation, and
-    inside a collection that is its ``list`` representation. A show-only
-    resource therefore embeds in ``show`` responses but turns into references
-    in every list.
+    An embedded record is what its resource serves publicly for the same
+    operation, and inside a collection that is its ``list`` representation.
+    A show-only resource therefore embeds in ``show`` responses but turns
+    into references in every list. Don't add a public ``list`` just to change
+    that: it lets anyone enumerate every contact. Register a second,
+    embed-only resource (``'operations' => []``) with the same
+    ``recordTypes`` and set ``resourceName`` on the relation to it. If no
+    client calls contacts directly, the embed-only resource is all you need.
 
 *   ``readStoragePids`` / ``storagePid`` for records separated by page (see
     :ref:`site-storage-pages`).
@@ -120,12 +125,21 @@ To limit a resource to some records, use what is enforced on every operation:
     implementing ``EnforceableQueryRestrictionInterface``) when the scope
     depends on context such as the current site (see
     :ref:`best-practices-variants`). It applies to every frontend query on
-    that table, Extbase and Fluid included.
+    that table built with TYPO3's ``QueryBuilder``, Extbase included, but not
+    to raw SQL.
 *   Or, often the best option, no endpoint at all (see above).
 
 All of these also apply to embeds: a related record outside the related
-resource's pages or record types renders as a reference. Records restricted to
-frontend user groups reach only their members, embedded or not.
+resource's pages or record types renders as a reference.
+
+Frontend user groups work differently on records and on resources:
+
+*   A **record** with an ``fe_group`` restriction reaches only the members of
+    its groups, embedded or not.
+*   A **resource** with a role such as ``[AccessRole::FE_GROUP, [1, 2]]`` never
+    embeds. The relation renders a reference for every caller, group members
+    included, so a public parent still reveals the uid (see
+    :ref:`embed-access`).
 
 Before adding a private filter, check what the domain extension already
 enforces. Extensions often ship their own restrictions (e.g. "only published
@@ -196,6 +210,9 @@ and let the server cut down the response on the public site:
     Strip the fields recursively by ``@type``, so nested embeds are covered
     too. Embeds need a fixed ``resourceType`` for that.
 
+An excerpt of such a listener; ``isPublicSite()`` and ``strip()`` are left for
+you to implement:
+
 ..  code-block:: php
 
     #[AsEventListener]
@@ -229,20 +246,32 @@ Fallback: share the base, configure the difference
 --------------------------------------------------
 
 Copying the file means every new filter or column has to be added twice. Since
-config files are plain PHP, the internal variant can extend the public one:
+config files are plain PHP, the internal variant can extend the public one. It
+also inherits the public read access, so restrict ``list`` and ``show`` before
+adding internal fields:
 
 ..  code-block:: php
     :caption: Configuration/TcaApi/InternalEvents.php
 
+    use MaikSchneider\TcaApi\Enum\AccessRole;
+
     $config = require __DIR__ . '/PublicEvents.php';
 
     $config['general']['resourceName'] = 'internal-events';
+    $config['security']['list'] = AccessRole::FE_USER;
+    $config['security']['show'] = AccessRole::FE_USER;
     $config['columns']['tx_myext_organizer'] = [
         'groups' => ['list', 'show'],
         'embed' => ['columns' => ['name', 'telephone']],
     ];
 
     return $config;
+
+Set ``'resourceName' => 'public-events'`` on every public relation to this
+table. ``InternalEvents.php`` is loaded before ``PublicEvents.php``, so a
+relation without ``resourceName`` picks the internal resource: with the roles
+above it renders only references, without them it embeds the internal fields
+for everyone.
 
 Assign each changed key as a whole rather than merging with
 ``array_replace_recursive``: it merges lists by index, so overriding
@@ -271,6 +300,8 @@ leaves these gaps:
     keeps working on the public site, so a client can probe for values it
     never receives. Don't register filters on internal relations, or reject
     them on the public site.
+*   **So does sorting.** The order of the results reveals how stripped values
+    compare. Keep internal columns out of ``order.allowed``.
 *   **The types promise more than the public site returns.** The spec
     describes the resource config, not what a listener removes. Clients must
     treat those fields as optional.
@@ -327,20 +358,23 @@ Checklist
 
 *   Every resource is called directly by some client, otherwise it is replaced
     by ``embed.columns`` or an embed-only resource.
-*   Every column is read by some client, and detail-only fields are in
+*   Every column is read or written by some client, and detail-only fields are in
     ``show`` only.
 *   No embed of an unregistered table without ``embed.columns`` (it renders
     uids).
-*   Resources whose records are embedded in lists offer ``list``.
+*   Records embedded in lists come from a resource that offers ``list`` or is
+    embed-only, and no public ``list`` exists only for embeds.
 *   Record scoping uses ``recordTypes``, storage pids or query restrictions,
     not private filters.
 *   No private filter repeats a restriction the domain extension already
     enforces.
 *   ``tca_api.allowedResources`` is set on every site.
 *   Relations to tables with several resources set ``resourceName``.
+*   Internal variants of a public resource restrict ``list`` and ``show``.
 *   Per-site visibility is enforced on the server (restriction for rows,
     ``AfterOperationEvent`` for columns), not chosen by the client.
-*   No filter targets a relation that is stripped on the public site.
+*   No filter or sort option uses a column that is stripped on the public
+    site.
 *   Every new column on a stripped resource was checked against the strip
     list.
 *   Custom query parameters are listed in ``cache.varyByParameters``.
