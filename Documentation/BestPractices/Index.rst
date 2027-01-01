@@ -72,6 +72,10 @@ no page or record-type check. If the removed resource was scoped by
 ``recordTypes`` or storage pages, keep an embed-only resource with the same
 scope instead, or enforce it with a query restriction.
 
+The same goes for access roles: a resource that is not ``PUBLIC`` renders only
+references in a parent. Replacing it with ``embed.columns`` serves those fields
+to everyone who can read the parent, so keep the protected resource.
+
 An unregistered table embeds only with ``embed.columns``; without it, the
 relation renders a reference (the uid). After removing the last resource of a
 table, search the generated types for that table: clients that read fields
@@ -124,9 +128,10 @@ To limit a resource to some records, use what is enforced on every operation:
     (``$GLOBALS['TYPO3_CONF_VARS']['DB']['additionalQueryRestrictions']``,
     implementing ``EnforceableQueryRestrictionInterface``) when the scope
     depends on context such as the current site (see
-    :ref:`best-practices-variants`). It applies to every frontend query on
-    that table built with TYPO3's ``QueryBuilder``, Extbase included, but not
-    to raw SQL.
+    :ref:`best-practices-variants`). With ``isEnforced()`` returning
+    ``true``, it applies to every ``SELECT`` and ``COUNT`` built with TYPO3's
+    ``QueryBuilder``, Extbase included, but not to ``UPDATE``, ``DELETE`` or
+    raw SQL.
 *   Or, often the best option, no endpoint at all (see above).
 
 All of these also apply to embeds: a related record outside the related
@@ -134,8 +139,9 @@ resource's pages or record types renders as a reference.
 
 Frontend user groups work differently on records and on resources:
 
-*   A **record** with an ``fe_group`` restriction reaches only the members of
-    its groups, embedded or not.
+*   A **record** restricted to group IDs in ``fe_group`` reaches only the
+    members of those groups, embedded or not. "Hide at login" and "Show at any
+    login" depend on the login state instead (see :ref:`security`).
 *   A **resource** with a role such as ``[AccessRole::FE_GROUP, [1, 2]]`` never
     embeds. The relation renders a reference for every caller, group members
     included, so a public parent still reveals the uid (see
@@ -247,8 +253,9 @@ Fallback: share the base, configure the difference
 
 Copying the file means every new filter or column has to be added twice. Since
 config files are plain PHP, the internal variant can extend the public one. It
-also inherits the public read access, so restrict ``list`` and ``show`` before
-adding internal fields:
+also inherits the public read access, so restrict ``list`` and ``show`` to
+a staff group before adding internal fields. ``AccessRole::FE_USER`` is not
+enough on a site where visitors can have accounts:
 
 ..  code-block:: php
     :caption: Configuration/TcaApi/InternalEvents.php
@@ -258,8 +265,9 @@ adding internal fields:
     $config = require __DIR__ . '/PublicEvents.php';
 
     $config['general']['resourceName'] = 'internal-events';
-    $config['security']['list'] = AccessRole::FE_USER;
-    $config['security']['show'] = AccessRole::FE_USER;
+    $staffOnly = [AccessRole::FE_GROUP, [1]]; // uid of the staff group
+    $config['security']['list'] = $staffOnly;
+    $config['security']['show'] = $staffOnly;
     $config['columns']['tx_myext_organizer'] = [
         'groups' => ['list', 'show'],
         'embed' => ['columns' => ['name', 'telephone']],
@@ -301,7 +309,8 @@ leaves these gaps:
     never receives. Don't register filters on internal relations, or reject
     them on the public site.
 *   **So does sorting.** The order of the results reveals how stripped values
-    compare. Keep internal columns out of ``order.allowed``.
+    compare. Keep internal columns out of ``order.allowed`` and
+    ``order.default``.
 *   **The types promise more than the public site returns.** The spec
     describes the resource config, not what a listener removes. Clients must
     treat those fields as optional.
@@ -370,11 +379,13 @@ Checklist
     enforces.
 *   ``tca_api.allowedResources`` is set on every site.
 *   Relations to tables with several resources set ``resourceName``.
-*   Internal variants of a public resource restrict ``list`` and ``show``.
+*   Internal variants of a public resource restrict ``list`` and ``show`` to a
+    staff group.
+*   No ``embed.columns`` replaces a resource that was protected by a role.
 *   Per-site visibility is enforced on the server (restriction for rows,
     ``AfterOperationEvent`` for columns), not chosen by the client.
-*   No filter or sort option uses a column that is stripped on the public
-    site.
+*   No filter, sort option or default order uses a column that is stripped on
+    the public site.
 *   Every new column on a stripped resource was checked against the strip
     list.
 *   Custom query parameters are listed in ``cache.varyByParameters``.
